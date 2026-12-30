@@ -81,7 +81,14 @@ npm run start
 | `npm run lint` | ESLint, including the import rules below |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | Browser and screenshot tests, using an installed Chrome and a fake API |
+| `npm run bench` | Speed comparison between two versions (see below) |
 | `npm run test:live` | Browser tests against the Solutions **dev** environment (see below) |
+
+### Benchmark
+
+`npm run bench` compares the speed of `origin/main` and `origin/develop`: loading, common actions, download size and memory. It takes a few minutes. Pass other branches, tags or commits with `npm run bench -- <base> <candidate>`, and `--rounds=10` for steadier numbers.
+
+It runs both versions locally with a fake API, a busy month of made-up entries, and a simulated slow laptop and connection. Compare the versions with each other rather than reading the times as what users see, and close heavy programs first.
 
 ### Live tests
 
