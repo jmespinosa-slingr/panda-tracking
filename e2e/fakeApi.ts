@@ -67,6 +67,11 @@ function seedEntries(): EntryRecord[] {
 export class FakeApi {
     entries = seedEntries();
     tasks = TASKS;
+    labels: Ref[] = [];
+    packages: Ref[] = [];
+    members: { user: Ref; role: string }[] = [];
+    /** Tasks that can't be saved. */
+    lockedTasks: string[] = [];
     writes: WriteCall[] = [];
     reads: string[] = [];
     expired = false;
@@ -110,6 +115,22 @@ export class FakeApi {
         if (path === '/auth/logout') return json({});
         if (path === '/users/current') return json(USER);
         if (path === '/data/projects') return json({ items: PROJECTS });
+        if (/^\/data\/projects\/\w+$/.test(path)) return json({ members: this.members });
+        if (path === '/data/dev.labels') return json({ items: this.labels });
+        if (path === '/data/dev.packages') return json({ items: this.packages });
+        const [, changedId, action] = /^\/data\/dev\.tasks\/(\w+)(?:\/(\w+))?$/.exec(path) ?? [];
+        if (changedId && method === 'PUT') {
+            if (this.lockedTasks.includes(changedId)) return json({}, 403);
+            const refs = (list: Ref[], ids: unknown) => (ids as string[]).map(id => this.ref(list, id)!);
+            const changes: Partial<TaskRecord> = action
+                ? { status: action === 'readyForDevelopment' ? 'toDo' : 'new' }
+                : Object.fromEntries(Object.entries(body ?? {}).map(([key, value]) => [key,
+                    key === 'labels' ? refs(this.labels, value)
+                        : key === 'assignees' ? refs(this.members.map(({ user }) => user), value)
+                            : key === 'package' ? this.ref(this.packages, value) : value]));
+            this.tasks = this.tasks.map(task => task.id === changedId ? { ...task, ...changes } : task);
+            return json(this.tasks.find(({ id }) => id === changedId));
+        }
         const taskId = /^\/data\/dev\.tasks\/(\w+)$/.exec(path)?.[1];
         if (taskId && method === 'GET') {
             const task = this.tasks.find(({ id }) => id === taskId);
@@ -117,7 +138,7 @@ export class FakeApi {
         }
         if (path === '/data/dev.tasks') {
             const found = this.tasks.filter(task => (!query.get('project') || task.project.id === query.get('project'))
-                && (!query.get('status') || task.status === query.get('status'))
+                && (!query.get('status') || query.get('status')!.split(',').includes(task.status))
                 && (!query.get('assignees') || task.assignees.some(item => item.id === query.get('assignees')))
                 && (!query.get('reviewers') || task.reviewers.some(item => item.id === query.get('reviewers'))));
             // Like Solutions: never more than a page, and an offset even on the last one.

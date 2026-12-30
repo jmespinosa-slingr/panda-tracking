@@ -1,3 +1,4 @@
+import type { Task } from '../../src/entities/tasks/model';
 import type { TimeEntry } from '../../src/entities/timeEntries/model';
 
 /** Fixed to dev on purpose: these tests write data. */
@@ -30,7 +31,28 @@ export class DevApi {
         return (items ?? []).filter(({ notes }) => notes?.startsWith(TAG) && notes.includes(text));
     }
 
+    task = (id: string): Promise<Task> => request<Task>('GET', `/data/dev.tasks/${id}`, this.token);
+
+    /** Tasks created by the tests, in some statuses. */
+    private async tasks(status: string): Promise<Task[]> {
+        const query = new URLSearchParams({ status, _size: '1000' });
+        const { items } = await request<{ items?: Task[] }>('GET', `/data/dev.tasks?${query}`, this.token);
+        return (items ?? []).filter(({ title }) => title?.startsWith(TAG));
+    }
+
+    /** A new task to test with. Tasks can't be deleted, so this reopens a discarded one when it can. */
+    async borrowTask(): Promise<Task> {
+        const [discarded] = await this.tasks('discarded');
+        if (discarded) {
+            await request('PUT', `/data/dev.tasks/${discarded.id}/backToNew`, this.token);
+            return request('PUT', `/data/dev.tasks/${discarded.id}`, this.token, { complexity: null, priority: 'medium', assignees: [] });
+        }
+        const { items } = await request<{ items: { id: string }[] }>('GET', '/data/projects?_size=1', this.token);
+        return request('POST', '/data/dev.tasks', this.token, { project: items[0]?.id, title: `${TAG} task`, type: 'feature', priority: 'medium' });
+    }
+
     async removeAll(): Promise<void> {
+        for (const { id } of await this.tasks('new,toDo,inProgress,inReview')) await request('PUT', `/data/dev.tasks/${id}/discard`, this.token, {});
         for (const { id } of await this.entries()) await request('DELETE', `/data/timeTracking/${id}`, this.token);
     }
 }

@@ -41,9 +41,11 @@ This app connects directly to the official Solitions REST API but offers a signi
   - Optionally enable Argentina public holidays in Settings; they are loaded from the [ArgentinaDatos API](https://api.argentinadatos.com/).
   - Charts for viewing time distribution by Scope and Project.
 
-### 📋 Backlog
+### 📋 Sprint planning
 
-- **Tasks by status**: See a project's tasks in order, for planning (New, To Do) or development (To Do, In Progress, In Review), with story points per section.
+- **Sprint summary**: Points and hours per developer and in total, next to previous sprints and their average. Totals update as you estimate and assign.
+- **Release of each task**: Worked out from the board, since Solutions only links tasks once released. Tasks below a release card belong to it; To Do tasks above the planned sprint's card belong to the sprint in progress.
+- **Quick edits**: Change complexity, priority, assignees, labels and package from the list, for one task or many at once, and move tasks between New and To Do.
 - **Find tasks**: Search titles, numbers, people, packages and labels, or show only your tasks, tasks without complexity, or tasks pending approval.
 - **Task details**: Read the description, notes and each reviewer's answer without leaving the list.
 
@@ -98,7 +100,7 @@ It runs both versions locally with a fake API, a busy month of made-up entries, 
 
 ### Live tests
 
-`npm run test:live` signs in to Solutions dev with a test account and creates, edits and deletes real entries there. It blocks requests to any other environment and removes its entries, whose notes start with `[e2e]`. Put the account in `.env.e2e`, which Git ignores:
+`npm run test:live` signs in to Solutions dev with a test account and creates, edits and deletes real entries there. It blocks requests to any other environment and removes its entries, whose notes start with `[e2e]`. Tasks can't be deleted in Solutions, so it discards its `[e2e]` task and reuses it the next time. Put the account in `.env.e2e`, which Git ignores:
 
 ```
 SOLUTIONS_E2E_EMAIL=...
@@ -116,7 +118,7 @@ src/
   app/        Shell: router, navbar, login, and the list of modules
   modules/    Tools. Each one is self-contained
     tracking/   Time entries: model (pure logic), state, hooks, components, dialogs
-    backlog/    A project's tasks by status
+    backlog/    Sprint planning: summary by developer and a project's tasks
     focus/      Pomodoro timer
   entities/   Solutions records shared by tools: time entries, projects, tasks, tickets, holidays
   api/        HTTP client and session

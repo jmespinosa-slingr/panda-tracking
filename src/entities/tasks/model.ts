@@ -20,6 +20,7 @@ export type Feedback = 'pending' | 'approved' | 'changesRequested';
 /** Story points of each complexity. */
 export const STORY_POINTS = { xs: 1, s: 2, m: 3, l: 5, xl: 8, xxl: 13 } as const;
 export type Complexity = keyof typeof STORY_POINTS;
+export const HOURS_PER_POINT = 4;
 
 /** A task as lists return it. Solutions leaves out empty fields. */
 export interface Task {
@@ -37,6 +38,10 @@ export interface Task {
     assignees?: Ref[] | null;
     reviewers?: Ref[] | null;
     reviewFeedbacks?: { reviewer?: Ref | null; feedback: Feedback }[] | null;
+    /** The release that delivered the task. Only set once it is released. */
+    release?: Ref | null;
+    /** Only in tasks that are a release. */
+    releaseInformation?: { number?: number | null } | null;
     /** Summary of every reviewer's feedback. */
     reviewStatus?: Feedback | null;
 }
@@ -60,11 +65,13 @@ export function reviewsOf({ reviewers, reviewFeedbacks }: Task): Review[] {
     return (reviewers ?? []).map(reviewer => ({ reviewer, feedback: feedbacks.get(reviewer.id) ?? 'pending' }));
 }
 
+export const isRelease = (task: Task): boolean => task.type === 'release';
+
 export const isAssignedTo = (task: Task, userId: string): boolean =>
     task.assignees?.some(({ id }) => id === userId) ?? false;
 
 /** Releases group other tasks, so they have no complexity of their own. */
-export const needsComplexity = (task: Task): boolean => task.type !== 'release' && !task.complexity;
+export const needsComplexity = (task: Task): boolean => !isRelease(task) && !task.complexity;
 
 export const storyPoints = (tasks: readonly Task[]): number =>
     tasks.reduce((sum, { complexity }) => sum + (complexity ? STORY_POINTS[complexity] : 0), 0);
