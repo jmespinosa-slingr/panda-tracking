@@ -101,8 +101,7 @@ test('shows the matrix and its day entries', async ({ app, page }) => {
     await expect(page.getByLabel('Project for entry 1').locator('option:checked')).toHaveText('Acme Portal');
 });
 
-test('moves between tabs with the arrow keys', async ({ app, page }, testInfo) => {
-    test.fail(testInfo.project.name === 'legacy', 'The original handler read the wrong argument, so arrow keys did nothing.');
+test('moves between tabs with the arrow keys', async ({ app, page }) => {
     await app.open();
     await page.getByRole('tab', { name: 'Details' }).press('ArrowLeft');
     await expect(page.getByRole('tab', { name: 'To Do' })).toBeFocused();

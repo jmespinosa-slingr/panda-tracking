@@ -1,12 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const only = process.argv.join(' ');
-const legacy = only.includes('legacy');
-
-/**
- * The same specs run against two builds: `legacy` (the original Knockout app, from git history)
- * and `react`. Screenshots are recorded from `legacy` and compared by `react`.
- */
+/** Runs the production build against an in-memory API (e2e/fakeApi.ts); it never contacts Solutions. */
 export default defineConfig({
     testDir: './e2e',
     fullyParallel: true,
@@ -17,17 +11,12 @@ export default defineConfig({
     expect: { timeout: 5_000, toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' } },
     use: {
         ...devices['Desktop Chrome'],
+        baseURL: 'http://localhost:8090',
         channel: 'chrome',
         viewport: { width: 1280, height: 900 },
         locale: 'en-US',
         timezoneId: 'America/Argentina/Buenos_Aires',
         trace: 'off',
     },
-    projects: [
-        { name: 'react', use: { baseURL: 'http://localhost:8090' } },
-        { name: 'legacy', use: { baseURL: 'http://localhost:8091' } },
-    ],
-    webServer: legacy
-        ? { command: './e2e/serve-legacy.sh', port: 8091, reuseExistingServer: true }
-        : { command: 'npx vite build && npx vite preview --port 8090 --strictPort', port: 8090, reuseExistingServer: false },
+    webServer: { command: 'npx vite build && npx vite preview --port 8090 --strictPort', port: 8090, reuseExistingServer: false },
 });

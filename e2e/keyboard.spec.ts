@@ -159,8 +159,7 @@ test('runs a focus session', async ({ app, page }) => {
     await expect(page).toHaveTitle('Panda Tracking');
 });
 
-test('keeps a selection after removing an entry', async ({ app, page }, testInfo) => {
-    test.fail(testInfo.project.name === 'legacy', 'The original app lost the selection.');
+test('keeps a selection after removing an entry', async ({ app, page }) => {
     await app.open(keys);
     await page.keyboard.press('j');
     await page.keyboard.press('Enter');
@@ -171,8 +170,7 @@ test('keeps a selection after removing an entry', async ({ app, page }, testInfo
     await expect(app.entry('e3')).toHaveClass(/selected-entry/);
 });
 
-test('never takes a To-Do below zero', async ({ app, api, page }, testInfo) => {
-    test.fail(testInfo.project.name === 'legacy', 'The original app sent a negative duration.');
+test('never takes a To-Do below zero', async ({ app, api, page }) => {
     await app.open(keys);
     await page.keyboard.press('T');
     await page.keyboard.press('k');
@@ -184,8 +182,20 @@ test('never takes a To-Do below zero', async ({ app, api, page }, testInfo) => {
     expect(api.writes).toEqual([]);
 });
 
-test('does not load task lists until a form needs them', async ({ app, api }, testInfo) => {
-    test.fail(testInfo.project.name === 'legacy', 'The original app loaded one list per day of the month.');
+test('does not load task lists until a form needs them', async ({ app, api }) => {
     await app.open({ defaultScope: 'task', defaultProject: 'p1', suggestionsEnabled: 'false' });
     expect(api.reads.filter(path => path.startsWith('/data/dev.tasks'))).toEqual([]);
+});
+
+test('keeps a cut entry in the clipboard when moving it fails', async ({ app, api, page }) => {
+    await app.open(keys);
+    api.failWriteNumber = 1;
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Control+x');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('j');
+    await page.keyboard.press('Control+v');
+    await expect(app.toast('Error moving entry.')).toBeVisible();
+    await page.keyboard.press('Control+v');
+    await expect(app.toast('Entry moved to 2026-06-02')).toBeVisible();
 });

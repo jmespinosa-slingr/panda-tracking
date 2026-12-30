@@ -43,18 +43,16 @@ This app connects directly to the official Solitions REST API but offers a signi
 
 ## Tech Stack
 
-- **Core**: JavaScript (ES6+), HTML5, CSS3
-- **Architecture**: Knockout.js (MVVM pattern)
-- **UI Framework**: Bootstrap 5
-- **Visualization**: Chart.js
-- **Components**: Vanilla-Calendar-Pro, Select2
+- **Core**: React 19, TypeScript, Vite
+- **State**: TanStack Query for data from Solutions, Zustand for preferences and UI state
+- **UI**: Bootstrap 5 (React-Bootstrap), Chart.js, Vanilla Calendar Pro, React Select
 
 ## Getting Started
 
 ### Prerequisites
 
 - Git
-- Node.js (for running the local dev server)
+- Node.js 22 or later
 
 ### Installation
 
@@ -73,6 +71,39 @@ npm run start
 ```
 
 3. **Authentication**: Sign in with your Solutions email and password. The password is sent to Solutions for authentication and is not saved by this app; the session token and preferences are kept in your browser's local storage.
+
+## Development
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Dev server at http://localhost:8080 |
+| `npm run build` | Type check and production build in `dist/` |
+| `npm run lint` | ESLint, including the import rules below |
+| `npm test` | Unit tests |
+| `npm run test:e2e` | Browser and screenshot tests, using an installed Chrome and a fake API |
+
+### Project structure
+
+```
+src/
+  app/        Shell: router, navbar, login, and the list of modules
+  modules/    Tools. Each one is self-contained
+    tracking/   Time entries: model (pure logic), state, hooks, components, dialogs
+    focus/      Pomodoro timer
+  entities/   Solutions records shared by tools: time entries, projects, tasks, tickets, holidays
+  api/        HTTP client and session
+  shared/     UI components, hooks, preferences and helpers with no business knowledge
+e2e/          Browser tests
+```
+
+Imports only go down that list, and modules can't import each other. Code two modules need belongs in `entities/` or `shared/`. ESLint enforces this.
+
+### Adding a tool
+
+1. Create `src/modules/<name>/index.ts` exporting an `AppModule` (see `src/shared/module.ts`), with its page's path, label, icon and a `lazy()` component.
+2. Add it to the list in `src/app/modules.ts`.
+
+The route and navbar link come from that entry. The navbar shows links once there is more than one page.
 
 ## Keyboard Shortcuts Cheat Sheet
 
