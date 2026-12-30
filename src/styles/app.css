@@ -1,0 +1,137 @@
+[data-bs-theme="dark"] {
+    --bs-body-bg: rgb(15 23 42);
+}
+
+main {
+    min-height: calc(100vh - 120px); /* Adjust based on header/footer height */
+}
+
+header .navbar > .container {
+    gap: 0.75rem 1.25rem;
+}
+
+.navbar-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.app-toast-container {
+    top: 3.5rem !important;
+    width: min(23rem, calc(100vw - 1rem));
+}
+
+.app-toast-container .toast {
+    width: 100%;
+}
+
+.navbar-action {
+    display: inline-flex;
+    min-height: 2.35rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding-inline: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.navbar-action:focus-visible,
+.navbar-setting-toggle:focus-visible {
+    outline: 3px solid var(--bs-primary);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+.navbar-settings-menu {
+    min-width: 12rem;
+    padding: 0.5rem;
+}
+
+.navbar-user-menu {
+    min-width: 9rem;
+}
+
+.navbar-setting-toggle {
+    display: inline-flex;
+    width: 100%;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.6rem;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.navbar-settings-menu li + li {
+    margin-top: 0.35rem;
+}
+
+.d-contents {
+    display: contents;
+}
+
+#login {
+    max-width: 400px;
+    margin: 50px auto;
+}
+
+#back-to-top-btn {
+    position: fixed;
+    bottom: 3.5rem;
+    left: 1rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 99;
+}
+
+@media (max-width: 575.98px) {
+    header .navbar > .container {
+        justify-content: center;
+        row-gap: 0.75rem;
+    }
+
+    header .navbar > .container > .d-flex:first-child,
+    .navbar-controls {
+        justify-content: center;
+        width: 100%;
+    }
+
+    .navbar-controls {
+        gap: 0.4rem;
+    }
+}
+
+@media (min-width: 576px) and (max-width: 767.98px) {
+    header .navbar > .container {
+        justify-content: center;
+    }
+
+    header .navbar > .container > .d-flex:first-child,
+    .navbar-controls {
+        justify-content: center;
+        width: 100%;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .app-toast-container {
+        top: 6.5rem !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

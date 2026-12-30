@@ -1,2 +1,7 @@
 node_modules
 .env
+dist
+test-results
+playwright-report
+*.tsbuildinfo
+.env.e2e
