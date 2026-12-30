@@ -7,14 +7,14 @@ export class LiveApp {
     constructor(readonly page: Page, private readonly token: string) {}
 
     /** Opens the app with a session that is already signed in. */
-    async open(storage: Record<string, string> = {}): Promise<void> {
+    async open(storage: Record<string, string> = {}, path = '/'): Promise<void> {
         await this.page.addInitScript(values => {
             if (sessionStorage.getItem('seeded')) return;
             sessionStorage.setItem('seeded', '1');
             for (const [key, value] of Object.entries(values)) localStorage.setItem(`solutions:timetracking:${key}`, value);
         }, { token: this.token, suggestionsEnabled: 'false', ...storage });
-        await this.page.goto('/');
-        await this.ready();
+        await this.page.goto(path);
+        if (path === '/') await this.ready();
     }
 
     async ready(): Promise<void> {

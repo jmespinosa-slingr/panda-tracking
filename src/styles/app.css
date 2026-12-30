@@ -135,3 +135,33 @@ header .navbar > .container {
         transition-duration: 0.01ms !important;
     }
 }
+
+.safe-html {
+    overflow-wrap: anywhere;
+}
+
+.safe-html > :last-child {
+    margin-bottom: 0;
+}
+
+.safe-html img {
+    max-width: 100%;
+    height: auto;
+}
+
+.safe-html pre {
+    padding: 0.75rem;
+    overflow-x: auto;
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-tertiary-bg);
+}
+
+.safe-html table {
+    display: block;
+    overflow-x: auto;
+}
+
+.safe-html :is(th, td) {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--bs-border-color);
+}

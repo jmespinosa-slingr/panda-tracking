@@ -1,0 +1,40 @@
+.backlog-search {
+    width: 24rem;
+    max-width: 100%;
+}
+
+.section-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 1rem;
+    text-align: left;
+}
+
+.task-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.task-row-text {
+    min-width: 0;
+}
+
+.task-row-hotfix {
+    box-shadow: inset 3px 0 var(--bs-danger);
+}
+
+.task-title {
+    padding: 0;
+    color: var(--bs-body-color);
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.task-title:hover {
+    text-decoration: underline;
+}

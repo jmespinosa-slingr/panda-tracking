@@ -81,13 +81,12 @@ export function logout(): void {
     addToast('Logged out successfully.', 'success');
 }
 
-/** Signs out when any request that loads data is rejected because the session is no longer valid. */
-queryClient.getQueryCache().subscribe(event => {
-    if (event.type !== 'updated' || event.action.type !== 'error') return;
-    if (!(event.action.error instanceof AuthError) || !useSession.getState().user) return;
+/** Signs out when any request, whether it loads or saves, is rejected because the session is no longer valid. */
+solutions.onSessionExpired = () => {
+    if (!useSession.getState().user) return;
     endSession();
     addToast('Your session expired. Please log in again.', 'warning');
-});
+};
 
 /** The signed-in user's id. Only call it from code that runs behind the login screen. */
 export function currentUserId(): string {

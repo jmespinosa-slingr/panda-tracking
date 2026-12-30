@@ -3,7 +3,8 @@ import { AuthError, solutions, type QueryParams } from '@/api/client';
 import { currentUserId } from '@/api/session';
 import { listEntriesOn } from '@/entities/timeEntries/api';
 import { totalTime } from '@/entities/timeEntries/model';
-import { TASK_ENTITY, TICKET_ENTITY, type Task, type Ticket } from '@/entities/workItems/api';
+import { TASK_ENTITY, type Task } from '@/entities/tasks/model';
+import { TICKET_ENTITY, type Ticket } from '@/entities/workItems/api';
 import { buildSuggestions, OPEN_TICKET_STATUSES, type Suggestion } from '../model/suggestions';
 import { useTrackingUi } from './ui';
 

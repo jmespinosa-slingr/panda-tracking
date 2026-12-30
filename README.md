@@ -41,6 +41,12 @@ This app connects directly to the official Solitions REST API but offers a signi
   - Optionally enable Argentina public holidays in Settings; they are loaded from the [ArgentinaDatos API](https://api.argentinadatos.com/).
   - Charts for viewing time distribution by Scope and Project.
 
+### 📋 Backlog
+
+- **Tasks by status**: See a project's tasks in order, for planning (New, To Do) or development (To Do, In Progress, In Review), with story points per section.
+- **Find tasks**: Search titles, numbers, people, packages and labels, or show only your tasks, tasks without complexity, or tasks pending approval.
+- **Task details**: Read the description, notes and each reviewer's answer without leaving the list.
+
 ## Tech Stack
 
 - **Core**: React 19, TypeScript, Vite
@@ -110,6 +116,7 @@ src/
   app/        Shell: router, navbar, login, and the list of modules
   modules/    Tools. Each one is self-contained
     tracking/   Time entries: model (pure logic), state, hooks, components, dialogs
+    backlog/    A project's tasks by status
     focus/      Pomodoro timer
   entities/   Solutions records shared by tools: time entries, projects, tasks, tickets, holidays
   api/        HTTP client and session

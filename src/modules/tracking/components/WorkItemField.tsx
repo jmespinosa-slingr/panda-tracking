@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { TASK_STATUSES, workItemOptionsQuery, type WorkItemOption } from '@/entities/workItems/api';
+import { TASK_STATUSES } from '@/entities/tasks/model';
+import { workItemOptionsQuery, type WorkItemOption } from '@/entities/workItems/api';
 import { CheckField } from '@/shared/ui/CheckField';
 import { SearchSelect } from '@/shared/ui/SearchSelect';
 import { addToast } from '@/shared/ui/toasts';
