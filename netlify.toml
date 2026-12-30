@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Let the router handle every path. Existing files are still served as they are.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
