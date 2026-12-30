@@ -25,7 +25,11 @@ export const PROJECTS: Ref[] = [
 ];
 const [acme, bamboo, internal] = PROJECTS as [Ref, Ref, Ref];
 
-export const TASKS = [
+export interface TaskRecord {
+    id: string; number: number; label: string; title: string; status: string; type: string; project: Ref; assignees: Ref[]; reviewers: Ref[];
+    [field: string]: unknown;
+}
+export const TASKS: TaskRecord[] = [
     { id: 't1', number: 101, label: '101 - Build login', title: 'Build login', status: 'inProgress', type: 'feature', project: acme, assignees: [person], reviewers: [] as Ref[] },
     { id: 't2', number: 102, label: '102 - Fix report', title: 'Fix report', status: 'inReview', type: 'bug', project: bamboo, assignees: [{ id: 'u2', label: 'Other' }], reviewers: [person] },
     { id: 't3', number: 103, label: '103 - Old work', title: 'Old work', status: 'released', type: 'feature', project: acme, assignees: [{ id: 'u2', label: 'Other' }], reviewers: [] as Ref[] },
@@ -62,6 +66,12 @@ function seedEntries(): EntryRecord[] {
 
 export class FakeApi {
     entries = seedEntries();
+    tasks = TASKS;
+    labels: Ref[] = [];
+    packages: Ref[] = [];
+    members: { user: Ref; role: string }[] = [];
+    /** Tasks that can't be saved. */
+    lockedTasks: string[] = [];
     writes: WriteCall[] = [];
     reads: string[] = [];
     expired = false;
@@ -105,11 +115,39 @@ export class FakeApi {
         if (path === '/auth/logout') return json({});
         if (path === '/users/current') return json(USER);
         if (path === '/data/projects') return json({ items: PROJECTS });
+        if (/^\/data\/projects\/\w+$/.test(path)) return json({ members: this.members });
+        if (path === '/data/dev.labels') return json({ items: this.labels });
+        if (path === '/data/dev.packages') return json({ items: this.packages });
+        const [, changedId, action] = /^\/data\/dev\.tasks\/(\w+)(?:\/(\w+))?$/.exec(path) ?? [];
+        if (changedId && method === 'PUT') {
+            if (this.lockedTasks.includes(changedId)) return json({}, 403);
+            const refs = (list: Ref[], ids: unknown) => (ids as string[]).map(id => this.ref(list, id)!);
+            const changes: Partial<TaskRecord> = action
+                ? action === 'readyForDevelopment'
+                    // Like Solutions: a list of assignees replaces the one it has.
+                    ? { status: 'toDo', ...(body?.assignees ? { assignees: refs(this.members.map(({ user }) => user), body.assignees) } : {}) }
+                    : { status: 'new' }
+                : Object.fromEntries(Object.entries(body ?? {}).map(([key, value]) => [key,
+                    key === 'labels' ? refs(this.labels, value)
+                        : key === 'assignees' ? refs(this.members.map(({ user }) => user), value)
+                            : key === 'package' ? this.ref(this.packages, value) : value]));
+            this.tasks = this.tasks.map(task => task.id === changedId ? { ...task, ...changes } : task);
+            return json(this.tasks.find(({ id }) => id === changedId));
+        }
+        const taskId = /^\/data\/dev\.tasks\/(\w+)$/.exec(path)?.[1];
+        if (taskId && method === 'GET') {
+            const task = this.tasks.find(({ id }) => id === taskId);
+            return task ? json(task) : json({}, 404);
+        }
         if (path === '/data/dev.tasks') {
-            return json({ items: TASKS.filter(task => (!query.get('project') || task.project.id === query.get('project'))
-                && (!query.get('status') || task.status === query.get('status'))
+            const found = this.tasks.filter(task => (!query.get('project') || task.project.id === query.get('project'))
+                && (!query.get('status') || query.get('status')!.split(',').includes(task.status))
                 && (!query.get('assignees') || task.assignees.some(item => item.id === query.get('assignees')))
-                && (!query.get('reviewers') || task.reviewers.some(item => item.id === query.get('reviewers')))) });
+                && (!query.get('reviewers') || task.reviewers.some(item => item.id === query.get('reviewers'))));
+            // Like Solutions: never more than a page, and an offset even on the last one.
+            const start = Number(query.get('_offset') ?? 0);
+            const items = found.slice(start, start + Number(query.get('_size') ?? 20));
+            return json({ total: found.length, offset: String(start + items.length), items });
         }
         if (path === '/data/support.tickets') {
             return json({ items: TICKETS.filter(ticket => (!query.get('project') || ticket.project.id === query.get('project'))

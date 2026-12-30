@@ -8,15 +8,15 @@ export class App {
     constructor(readonly page: Page, readonly api: FakeApi) {}
 
     /** Opens the app signed in, with optional stored preferences. */
-    async open(storage: Record<string, string> = {}, { signedIn = true } = {}): Promise<void> {
+    async open(storage: Record<string, string> = {}, { signedIn = true, path = '/' } = {}): Promise<void> {
         const values = { ...(signedIn ? { token: 'tok' } : {}), theme: 'dark', ...storage };
         await this.page.addInitScript(([prefix, items]) => {
             if (sessionStorage.getItem('seeded')) return;
             sessionStorage.setItem('seeded', '1');
             for (const [key, value] of Object.entries(items)) localStorage.setItem(prefix + key, value);
         }, [PREFIX, values] as const);
-        await this.page.goto('/');
-        if (signedIn) await this.ready();
+        await this.page.goto(path);
+        if (signedIn && path === '/') await this.ready();
     }
 
     async ready(): Promise<void> {

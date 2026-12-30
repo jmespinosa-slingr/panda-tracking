@@ -24,7 +24,7 @@ export function Navbar() {
         <header>
             <nav className={`navbar navbar-expand-lg mb-4 shadow-sm ${dark ? 'navbar-dark bg-dark' : 'navbar-light bg-light border-bottom'}`}>
                 <div className="container">
-                    <div className="d-flex align-items-center">
+                    <div className="d-flex flex-wrap align-items-center">
                         <Link className="navbar-brand fw-bold" to="/">
                             <img src="/img/hourglass-done.png" alt="Logo" width="24" height="24" className="d-inline-block align-text-top me-2" />{' '}
                             Panda Tracking
@@ -32,7 +32,7 @@ export function Navbar() {
                         {user && pages.length > 1 && (
                             <div className="navbar-nav flex-row gap-3">
                                 {pages.map(({ id, path, icon, label }) => (
-                                    <NavLink key={id} to={path} end className="nav-link"><i className={`bi ${icon} me-1`} aria-hidden="true" />{label}</NavLink>
+                                    <NavLink key={id} to={path} end className="nav-link text-nowrap"><i className={`bi ${icon} me-1`} aria-hidden="true" />{label}</NavLink>
                                 ))}
                             </div>
                         )}

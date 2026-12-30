@@ -41,11 +41,20 @@ This app connects directly to the official Solitions REST API but offers a signi
   - Optionally enable Argentina public holidays in Settings; they are loaded from the [ArgentinaDatos API](https://api.argentinadatos.com/).
   - Charts for viewing time distribution by Scope and Project.
 
+### 📋 Sprint planning
+
+- **One move to plan**: Drag a task, or a whole selection, onto a developer to assign it and move it to To Do. Drag it back to return it to the backlog. Undo reverses any change.
+- **Load by developer**: Points and hours next to the minimum, their average of the last three sprints and what they still have to finish.
+- **Quick estimates**: Set complexity, priority, labels and package from the list, for one task or many. With shortcuts on, estimate and assign without the mouse.
+- **Task panel**: Description, notes and reviews next to the board. Edit descriptions as Markdown, with optional Vim keys.
+- **History**: Points of past sprints, by developer and in total. Go back in time, or show more than eight at once.
+- **Release of each task**: Worked out from the board, since Solutions only links tasks once released. Tasks below a release card belong to it; To Do tasks above the planned sprint's card belong to the sprint in progress.
+
 ## Tech Stack
 
 - **Core**: React 19, TypeScript, Vite
 - **State**: TanStack Query for data from Solutions, Zustand for preferences and UI state
-- **UI**: Bootstrap 5 (React-Bootstrap), Chart.js, Vanilla Calendar Pro, React Select
+- **UI**: Bootstrap 5 (React-Bootstrap), Chart.js, Vanilla Calendar Pro, React Select, CodeMirror
 
 ## Getting Started
 
@@ -92,7 +101,7 @@ It runs both versions locally with a fake API, a busy month of made-up entries, 
 
 ### Live tests
 
-`npm run test:live` signs in to Solutions dev with a test account and creates, edits and deletes real entries there. It blocks requests to any other environment and removes its entries, whose notes start with `[e2e]`. Put the account in `.env.e2e`, which Git ignores:
+`npm run test:live` signs in to Solutions dev with a test account and creates, edits and deletes real entries there. It blocks requests to any other environment and removes its entries, whose notes start with `[e2e]`. Tasks can't be deleted in Solutions, so it discards its `[e2e]` task and reuses it the next time. Put the account in `.env.e2e`, which Git ignores:
 
 ```
 SOLUTIONS_E2E_EMAIL=...
@@ -110,6 +119,7 @@ src/
   app/        Shell: router, navbar, login, and the list of modules
   modules/    Tools. Each one is self-contained
     tracking/   Time entries: model (pure logic), state, hooks, components, dialogs
+    backlog/    Sprint planning: backlog, sprint by developer and history
     focus/      Pomodoro timer
   entities/   Solutions records shared by tools: time entries, projects, tasks, tickets, holidays
   api/        HTTP client and session

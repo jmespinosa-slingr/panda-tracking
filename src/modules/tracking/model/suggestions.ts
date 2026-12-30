@@ -1,5 +1,6 @@
 import type { Scope, TimeEntry } from '@/entities/timeEntries/model';
-import type { Task, Ticket } from '@/entities/workItems/api';
+import type { Task } from '@/entities/tasks/model';
+import type { Ticket } from '@/entities/workItems/api';
 
 export interface Suggestion {
     date: string;

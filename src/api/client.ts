@@ -3,11 +3,16 @@ export class AuthError extends Error {
 }
 
 export type QueryParams = Record<string, string | number>;
-export interface ListResponse<T> { items: T[] }
+export interface ListResponse<T> { items: T[]; offset?: string | number }
+
+/** The most records Solutions returns at once. */
+const PAGE_SIZE = 1000;
 
 /** Client for the Solutions REST API. */
 export class SolutionsClient {
     token: string | null = null;
+    /** Called when Solutions rejects a request because the current session is no longer valid. */
+    onSessionExpired: (() => void) | null = null;
     private readonly url: string;
 
     constructor(app: string, environment: string) {
@@ -31,21 +36,34 @@ export class SolutionsClient {
     put<T>(path: string, body?: object): Promise<T> { return this.request<T>('PUT', path, {}, body); }
     delete<T>(path: string): Promise<T> { return this.request<T>('DELETE', path); }
 
+    /** Every record that matches, however many pages it takes. */
     async list<T>(entity: string, params: QueryParams = {}): Promise<T[]> {
-        const { items } = await this.get<Partial<ListResponse<T>>>(`/data/${entity}`, { _size: 1000, ...params });
-        return items ?? [];
+        const all: T[] = [];
+        let offset: string | number = '';
+        for (;;) {
+            const page: Partial<ListResponse<T>> = await this.get(`/data/${entity}`, { _size: PAGE_SIZE, ...params, ...(offset ? { _offset: offset } : {}) });
+            const items = page.items ?? [];
+            all.push(...items);
+            // The last page also has an offset, so a page that isn't full is what ends the list.
+            if (items.length < PAGE_SIZE || !page.offset || page.offset === offset) return all;
+            offset = page.offset;
+        }
     }
 
     private async request<T>(method: string, path: string, params: QueryParams = {}, body?: object): Promise<T> {
         const query = new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)]));
+        const { token } = this;
         const response = await fetch(`${this.url}${path}?${query}`, {
             method,
-            headers: { 'Content-Type': 'application/json', Token: this.token ?? '' },
+            headers: { 'Content-Type': 'application/json', Token: token ?? '' },
             ...(body ? { body: JSON.stringify(body) } : {}),
         });
         if (!response.ok) {
             const message = `[${response.status}] ${response.statusText}`;
-            throw response.status === 401 ? new AuthError(message) : new Error(message);
+            if (response.status !== 401) throw new Error(message);
+            // A late answer to an earlier session says nothing about the current one.
+            if (token === this.token) this.onSessionExpired?.();
+            throw new AuthError(message);
         }
         return await response.json() as T;
     }

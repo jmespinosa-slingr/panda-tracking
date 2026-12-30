@@ -1,5 +1,5 @@
 import type { NewTimeEntry, Scope } from '@/entities/timeEntries/model';
-import type { TaskStatus } from '@/entities/workItems/api';
+import type { TaskStatus } from '@/entities/tasks/model';
 import { formatShortDate, parseLocalDate, toDateString } from '@/shared/lib/dates';
 import { formatDuration, HOUR_MS } from '@/shared/lib/duration';
 import { evaluateSchedule, MAX_REQUESTS, type DaysOff, type Schedule } from './schedule';
