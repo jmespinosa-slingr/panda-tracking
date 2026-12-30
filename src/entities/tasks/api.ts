@@ -42,10 +42,12 @@ export const packagesQuery = (projectId: string) => optionsQuery('dev.packages',
 export const labelsQuery = (projectId: string) => optionsQuery('dev.labels', projectId);
 
 export const reloadTasks = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['tasks'] });
+/** Only the board, which is quicker: released tasks don't change while planning. */
+export const reloadOpenTasks = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['tasks', 'open'] });
 
 export type TaskChange =
     | { field: 'complexity'; value: Complexity | null }
-    | { field: 'priority'; value: TaskPriority }
+    | { field: 'priority'; value: TaskPriority | null }
     | { field: 'package'; value: Ref | null }
     | { field: 'labels' | 'assignees'; add: Ref[]; remove: string[] };
 
@@ -58,6 +60,10 @@ function patchTask(id: string, change: (task: Task) => Task): void {
     queryClient.setQueriesData<Task[]>({ queryKey: ['tasks', 'open'] }, tasks => tasks?.map(task => task.id === id ? change(task) : task));
 }
 
+/** A task as the lists show it now. */
+const listedTask = (id: string): Task | undefined =>
+    queryClient.getQueriesData<Task[]>({ queryKey: ['tasks', 'open'] }).flatMap(([, tasks]) => tasks ?? []).find(task => task.id === id);
+
 const applyChange = (task: Task, change: TaskChange): Task => 'add' in change
     ? { ...task, [change.field]: mergeRefs(task[change.field], change.add, change.remove) }
     : { ...task, [change.field]: change.value };
@@ -68,6 +74,7 @@ export async function changeTask(task: Task, change: TaskChange): Promise<void> 
     const path = `/data/${TASK_ENTITY}/${task.id}`;
     // A list answered before this change was saved would bring the old value back.
     await queryClient.cancelQueries({ queryKey: ['tasks', 'open'] });
+    const before = listedTask(task.id) ?? task;
     patchTask(task.id, current => applyChange(current, change));
     try {
         if ('add' in change) {
@@ -81,14 +88,43 @@ export async function changeTask(task: Task, change: TaskChange): Promise<void> 
             await solutions.put(path, { [field]: value && typeof value === 'object' ? value.id : value });
         }
     } catch (error) {
-        patchTask(task.id, current => ({ ...current, [field]: task[field] }));
+        patchTask(task.id, current => ({ ...current, [field]: before[field] }));
         throw error;
     }
     void queryClient.invalidateQueries({ queryKey: ['tasks', 'details', task.id] });
 }
 
-/** Moves a task between New and To Do with the actions Solutions has for it, which keep its assignees. */
-export async function moveTask(task: Task, status: 'new' | 'toDo'): Promise<void> {
-    await solutions.put(`/data/${TASK_ENTITY}/${task.id}/${status === 'toDo' ? 'readyForDevelopment' : 'backToNew'}`);
-    patchTask(task.id, current => ({ ...current, status }));
+/** Runs one of the actions that move a task. The lists show the result right away, and undo it if Solutions rejects it. */
+async function moveTask(task: Task, action: 'readyForDevelopment' | 'backToNew', body: object | undefined, result: Partial<Task>): Promise<void> {
+    await queryClient.cancelQueries({ queryKey: ['tasks', 'open'] });
+    const { status, assignees } = listedTask(task.id) ?? task;
+    patchTask(task.id, current => ({ ...current, ...result }));
+    try {
+        await solutions.put(`/data/${TASK_ENTITY}/${task.id}/${action}`, body);
+    } catch (error) {
+        patchTask(task.id, current => ({ ...current, status, assignees }));
+        throw error;
+    }
+    void queryClient.invalidateQueries({ queryKey: ['tasks', 'details', task.id] });
+}
+
+/** Moves a task from New to To Do, for these people and nobody else. */
+export const planTask = (task: Task, assignees: Ref[]): Promise<void> =>
+    moveTask(task, 'readyForDevelopment', { assignees: assignees.map(({ id }) => id) }, { status: 'toDo', assignees });
+
+/** Moves a task back to New. It keeps its assignees. */
+export const unplanTask = (task: Task): Promise<void> => moveTask(task, 'backToNew', undefined, { status: 'new' });
+
+/** Someone else saved the description after it was opened here. */
+export class DescriptionChangedError extends Error {
+    override name = 'DescriptionChangedError';
+}
+
+/** Saves a description unless it is no longer the one that was edited. */
+export async function saveDescription(id: string, html: string, edited: string): Promise<void> {
+    const path = `/data/${TASK_ENTITY}/${id}`;
+    const current = await solutions.get<TaskDetails>(path);
+    if ((current.description ?? '') !== edited) throw new DescriptionChangedError();
+    await solutions.put(path, { description: html });
+    queryClient.setQueryData<TaskDetails>(['tasks', 'details', id], details => details && { ...details, description: html });
 }

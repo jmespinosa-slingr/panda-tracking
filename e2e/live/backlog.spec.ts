@@ -1,26 +1,37 @@
 import { expect, test } from './fixtures';
 
-test('estimates, assigns and plans a task', async ({ app, api, page }) => {
+test('estimates a task, writes its description and adds it to the sprint', async ({ app, api, page }) => {
     const { id, number } = await api.borrowTask();
     await app.open({}, '/backlog');
-    const row = page.locator(`#task-${id}`);
+    const backlog = page.getByRole('region', { name: 'Backlog' });
+    const row = page.locator(`[data-task="${id}"]`);
+    await page.getByLabel('Search the backlog').fill(`#${number}`);
     await row.getByRole('button', { name: `Change complexity of task ${number}` }).click();
     await page.getByRole('dialog').getByRole('button', { name: /^L / }).click();
-    await expect(row).toContainText('L · 5 pt');
-    await row.getByRole('button', { name: `Change assignees of task ${number}` }).click();
-    await page.getByRole('dialog').getByRole('checkbox').first().check();
-    await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
-    await expect(row).not.toContainText('Unassigned');
-    await expect.poll(async () => { const task = await api.task(id); return [task.complexity, task.assignees?.length]; }).toEqual(['l', 1]);
+    await expect(row).toContainText('L');
 
-    await page.getByLabel(`Select task ${number}`).check();
-    await page.getByRole('button', { name: 'Move to To Do' }).click();
-    await expect(page.getByRole('region', { name: 'To Do' }).locator(`#task-${id}`)).toBeVisible();
-    expect(await api.task(id)).toMatchObject({ status: 'toDo', complexity: 'l', assignees: [{}] });
+    await row.locator('.plan-row-title').click();
+    const panel = page.getByRole('complementary', { name: `Task ${number}` });
+    await panel.getByRole('button', { name: 'Edit in Markdown' }).click();
+    const text = `Written at ${Date.now()}`;
+    await panel.getByRole('textbox', { name: 'Description in Markdown' }).fill(`## Goal\n\n- **${text}**`);
+    await panel.getByRole('button', { name: 'Save' }).click();
+    await expect(panel.locator('.safe-html').first()).toContainText(text);
+    await panel.getByRole('button', { name: 'Close task' }).click();
 
-    await page.reload();
-    await expect(row).toContainText('L · 5 pt');
-    await row.locator('.task-title').click();
-    await expect(page.locator('#taskModal')).toContainText('Description');
+    // One drag assigns it and moves it to To Do.
+    const lane = page.getByRole('region', { name: 'Sprint by developer' }).getByRole('region').first();
+    const person = await lane.getAttribute('aria-label');
+    await row.dragTo(lane);
+    await expect(backlog.locator(`[data-task="${id}"]`)).toHaveCount(0);
+    await expect.poll(async () => {
+        const task = await api.task(id);
+        return [task.status, task.complexity, task.assignees?.map(({ label }) => label)];
+    }).toEqual(['toDo', 'l', [person]]);
+    expect((await api.task(id) as { description?: string }).description).toContain(`<strong>${text}</strong>`);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(row).toBeVisible();
+    await expect.poll(async () => { const task = await api.task(id); return [task.status, task.assignees?.length ?? 0]; }).toEqual(['new', 0]);
     await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
 });

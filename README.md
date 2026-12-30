@@ -43,17 +43,18 @@ This app connects directly to the official Solitions REST API but offers a signi
 
 ### 📋 Sprint planning
 
-- **Sprint summary**: Points and hours per developer and in total, next to previous sprints and their average. Totals update as you estimate and assign.
+- **One move to plan**: Drag a task, or a whole selection, onto a developer to assign it and move it to To Do. Drag it back to return it to the backlog. Undo reverses any change.
+- **Load by developer**: Points and hours next to the minimum, their average of the last three sprints and what they still have to finish.
+- **Quick estimates**: Set complexity, priority, labels and package from the list, for one task or many. With shortcuts on, estimate and assign without the mouse.
+- **Task panel**: Description, notes and reviews next to the board. Edit descriptions as Markdown, with optional Vim keys.
+- **History**: Points of past sprints, by developer and in total.
 - **Release of each task**: Worked out from the board, since Solutions only links tasks once released. Tasks below a release card belong to it; To Do tasks above the planned sprint's card belong to the sprint in progress.
-- **Quick edits**: Change complexity, priority, assignees, labels and package from the list, for one task or many at once, and move tasks between New and To Do.
-- **Find tasks**: Search titles, numbers, people, packages and labels, or show only your tasks, tasks without complexity, or tasks pending approval.
-- **Task details**: Read the description, notes and each reviewer's answer without leaving the list.
 
 ## Tech Stack
 
 - **Core**: React 19, TypeScript, Vite
 - **State**: TanStack Query for data from Solutions, Zustand for preferences and UI state
-- **UI**: Bootstrap 5 (React-Bootstrap), Chart.js, Vanilla Calendar Pro, React Select
+- **UI**: Bootstrap 5 (React-Bootstrap), Chart.js, Vanilla Calendar Pro, React Select, CodeMirror
 
 ## Getting Started
 
@@ -118,7 +119,7 @@ src/
   app/        Shell: router, navbar, login, and the list of modules
   modules/    Tools. Each one is self-contained
     tracking/   Time entries: model (pure logic), state, hooks, components, dialogs
-    backlog/    Sprint planning: summary by developer and a project's tasks
+    backlog/    Sprint planning: backlog, sprint by developer and history
     focus/      Pomodoro timer
   entities/   Solutions records shared by tools: time entries, projects, tasks, tickets, holidays
   api/        HTTP client and session

@@ -123,7 +123,10 @@ export class FakeApi {
             if (this.lockedTasks.includes(changedId)) return json({}, 403);
             const refs = (list: Ref[], ids: unknown) => (ids as string[]).map(id => this.ref(list, id)!);
             const changes: Partial<TaskRecord> = action
-                ? { status: action === 'readyForDevelopment' ? 'toDo' : 'new' }
+                ? action === 'readyForDevelopment'
+                    // Like Solutions: a list of assignees replaces the one it has.
+                    ? { status: 'toDo', ...(body?.assignees ? { assignees: refs(this.members.map(({ user }) => user), body.assignees) } : {}) }
+                    : { status: 'new' }
                 : Object.fromEntries(Object.entries(body ?? {}).map(([key, value]) => [key,
                     key === 'labels' ? refs(this.labels, value)
                         : key === 'assignees' ? refs(this.members.map(({ user }) => user), value)

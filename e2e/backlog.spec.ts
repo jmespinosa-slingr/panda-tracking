@@ -1,6 +1,6 @@
 import { PROJECTS, USER, type TaskRecord } from './fakeApi';
 import { expect, test } from './fixtures';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 const me = { id: USER.id, label: USER.label };
 const other = { id: 'u2', label: 'Red Panda' };
@@ -40,10 +40,14 @@ const tasks = [
     task(299, 'Elsewhere', 'new', { project: PROJECTS[1]! }),
 ];
 const path = '/backlog';
-const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const summary = (page: Page) => section(page, 'Sprint summary');
-/** The text of each cell in a row of the sprint summary. */
-const cells = (page: Page, name: string) => summary(page).getByRole('row', { name: new RegExp(`^${name}`) }).getByRole('cell');
+const region = (page: Page, name: string | RegExp) => page.getByRole('region', { name, exact: true });
+const backlog = (page: Page) => region(page, 'Backlog');
+const lane = (page: Page, name: string) => region(page, name);
+const bar = (page: Page) => page.locator('.planner-bar');
+const total = (page: Page) => page.locator('.planner-total');
+const row = (scope: Page | Locator, number: number) => scope.locator(`[data-task="b${number}"]`);
+const panel = (page: Page, number: number) => page.getByRole('complementary', { name: `Task ${number}` });
+const keys = { keybindingsEnabled: 'true' };
 
 test.beforeEach(({ api }) => {
     api.tasks = tasks;
@@ -52,155 +56,279 @@ test.beforeEach(({ api }) => {
     api.members = [{ user: me, role: 'teamLead' }, { user: other, role: 'developer' }, { user: { id: 'u3', label: 'Quality Panda' }, role: 'qa' }];
 });
 
-test('adds up the sprint in progress by developer and compares it with others', async ({ app, page }) => {
+test('shows the sprint by developer, with what is usual for each one', async ({ app, page }) => {
     await app.open();
     await page.getByRole('link', { name: 'Planning' }).click();
-    await expect(summary(page).getByRole('columnheader')).toHaveText(['Developer', 'Points', 'Hours', 'Release 7 (open)', 'Release 6', 'Release 5', 'Release 4', 'Average of last 3']);
-    await expect(cells(page, 'Panda Tester')).toHaveText(['21', '84h', '1', '13', '8', '3', '8']);
-    await expect(cells(page, 'Red Panda')).toHaveText(['812 below', '32h', '13', '5', '0', '3', '2.7']);
-    await expect(cells(page, 'Total')).toHaveText(['21', '84h', '14', '18', '8', '3', '9.7']);
-    await expect(summary(page)).toContainText('minimum 40');
-    await expect(summary(page)).toContainText('1 task without complexity');
-    await expect(summary(page)).not.toContainText('Quality Panda');
+    await expect(total(page)).toHaveText('21');
+    await expect(bar(page)).toContainText('19 to reach the minimum of 40');
+    await expect(bar(page)).toContainText('Usual sprint: 10 points');
+    await expect(bar(page)).toContainText('1 without complexity');
+    await expect(lane(page, 'Panda Tester')).toContainText('21 pts · 84h');
+    await expect(lane(page, 'Panda Tester')).toContainText('usual 8');
+    await expect(lane(page, 'Red Panda')).toContainText('12 below minimum');
+    await expect(lane(page, 'Quality Panda')).toHaveCount(0);
+    // A shared task is in both lists.
+    await expect(row(page, 205)).toHaveCount(2);
 
-    await page.getByLabel('Sprint', { exact: true }).selectOption('Release 6');
-    await expect(cells(page, 'Total')).toHaveText(['18', '72h', '8', '3', '5.5']);
+    await page.getByRole('button', { name: 'Hide tasks' }).click();
+    await expect(row(page, 203)).toBeHidden();
+    await expect(lane(page, 'Red Panda')).toContainText('2 tasks');
+    await page.getByRole('button', { name: 'Show tasks' }).click();
+
+    await page.getByLabel('Sprint', { exact: true }).selectOption({ label: 'Release 7, in review' });
+    await expect(total(page)).toHaveText('14');
+    await expect(lane(page, 'Red Panda')).toContainText('In Review');
 });
 
-test('shows which release each task belongs to', async ({ app, page }) => {
+test('drags a task onto a developer to assign it and add it to the sprint', async ({ app, api, page }) => {
     await app.open({}, { path });
-    await expect(section(page, 'To Do').getByText('Release 8')).toHaveCount(3);
-    await expect(section(page, 'New').getByText('Release 8')).toHaveCount(0);
-    await page.getByRole('tab', { name: 'In development' }).click();
-    await expect(page.locator('#task-b207')).toContainText('Release 7');
+    await row(page, 201).hover();
+    await page.mouse.down();
+    // The first move starts the drag and the next ones carry the task.
+    await page.mouse.move(400, 400, { steps: 3 });
+    await expect(row(page, 203)).toBeHidden();
+    const target = (await lane(page, 'Red Panda').boundingBox())!;
+    await page.mouse.move(target.x + 200, target.y + 20, { steps: 3 });
+    await page.mouse.move(target.x + 210, target.y + 20);
+    await expect(lane(page, 'Red Panda')).toContainText('8 → 13 pts');
+    await page.mouse.up();
+    await expect(row(lane(page, 'Red Panda'), 201)).toBeVisible();
+    await expect(row(backlog(page), 201)).toHaveCount(0);
+    await expect(total(page)).toHaveText('26');
+    expect(api.writes).toEqual([{ method: 'PUT', path: '/data/dev.tasks/b201/readyForDevelopment', body: { assignees: ['u2'] } }]);
+
+    // Undo leaves it as it was, with who had it before.
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(row(backlog(page), 201)).toContainText('Panda');
+    await expect(total(page)).toHaveText('21');
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
-test('estimates a task and updates the totals right away', async ({ app, api, page }) => {
+test('drags between developers, and back to the backlog only what has not started', async ({ app, api, page }) => {
     await app.open({}, { path });
-    await page.getByRole('button', { name: 'Missing complexity' }).click();
-    await expect(section(page, 'To Do').getByRole('listitem')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Change complexity of task 204' }).click();
-    await page.getByRole('dialog', { name: 'Change complexity' }).getByRole('button', { name: /^L / }).click();
-    await expect(section(page, 'To Do')).toContainText('No tasks match');
-    await expect(cells(page, 'Red Panda').first()).toHaveText('137 below');
-    await expect(cells(page, 'Total').first()).toHaveText('26');
-    expect(api.writes).toEqual([{ method: 'PUT', path: '/data/dev.tasks/b204', body: { complexity: 'l' } }]);
+    await expect(row(page, 203)).toBeVisible();
+    await row(lane(page, 'Panda Tester'), 205).dragTo(lane(page, 'Nobody yet'));
+    await expect(row(lane(page, 'Nobody yet'), 205)).toBeVisible();
+    await row(lane(page, 'Panda Tester'), 203).dragTo(lane(page, 'Red Panda'));
+    await expect(row(lane(page, 'Red Panda'), 203)).toBeVisible();
+    await expect.poll(() => api.writes.map(({ body }) => body)).toEqual([{ assignees: [] }, { assignees: ['u2'] }]);
+
+    await row(lane(page, 'Panda Tester'), 206).dragTo(backlog(page));
+    await expect(app.toast('#206 already started, so it stays in the sprint.')).toBeVisible();
+    await row(lane(page, 'Red Panda'), 203).dragTo(backlog(page));
+    await expect(row(backlog(page), 203)).toBeVisible();
+    expect(api.writes.at(-1)?.path).toBe('/data/dev.tasks/b203/backToNew');
 });
 
-test('changes priority, package, labels and assignees from the list', async ({ app, api, page }) => {
+test('drags a whole selection', async ({ app, api, page }) => {
     await app.open({}, { path });
-    const row = page.locator('#task-b202');
-    const edit = (field: string) => row.getByRole('button', { name: `Change ${field} of task 202` }).click();
-    await edit('priority');
-    await page.getByRole('dialog').getByRole('button', { name: 'high' }).click();
-    await edit('package');
+    await page.getByLabel('Select every task in the backlog').check();
+    await row(backlog(page), 202).dragTo(lane(page, 'Red Panda'));
+    await expect(backlog(page)).toContainText('The backlog is empty.');
+    await expect(page.getByRole('toolbar')).toHaveCount(0);
+    expect(api.writes.map(write => [write.path.split('/')[3], write.body]).sort()).toEqual([['b201', { assignees: ['u2'] }], ['b202', { assignees: ['u2'] }]]);
+});
+
+test('plans with the keyboard', async ({ app, api, page }) => {
+    await app.open(keys, { path });
+    await expect(row(page, 201)).toHaveClass(/current/);
+    await page.keyboard.press('j');
+    await page.keyboard.press('4');
+    await expect(row(page, 202)).toContainText('L');
+    await expect(lane(page, 'Red Panda').locator('kbd')).toHaveText('R');
+    await page.keyboard.press('r');
+    await expect(row(lane(page, 'Red Panda'), 202)).toBeVisible();
+    await expect(total(page)).toHaveText('26');
+    await page.keyboard.press('z');
+    await expect(row(backlog(page), 202)).toBeVisible();
+    await page.keyboard.press('z');
+    await expect(row(backlog(page), 202)).toContainText('?');
+    await page.keyboard.press('/');
+    await page.keyboard.type('xr4');
+    await expect(backlog(page)).toContainText('No tasks match');
+    expect(api.writes[1]).toMatchObject({ path: '/data/dev.tasks/b202/readyForDevelopment', body: { assignees: ['u2'] } });
+    expect(api.tasks.find(({ id }) => id === 'b202')).toMatchObject({ status: 'new', assignees: [] });
+});
+
+test('estimates one task after another in the panel', async ({ app, page }) => {
+    await app.open(keys, { path });
+    await page.getByRole('button', { name: '#201 Design export' }).click();
+    await expect(panel(page, 201)).toBeVisible();
+    await page.keyboard.press('1');
+    await expect(panel(page, 202)).toBeVisible();
+    await expect(row(page, 201)).toContainText('XS');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('complementary')).toHaveCount(0);
+});
+
+test('keeps shortcuts off until they are turned on', async ({ app, api, page }) => {
+    await app.open({}, { path });
+    await expect(row(page, 201)).toBeVisible();
+    await page.keyboard.press('4');
+    await page.getByRole('button', { name: 'Turn on keyboard shortcuts' }).click();
+    await expect(row(page, 201)).toHaveClass(/current/);
+    expect(api.writes).toEqual([]);
+});
+
+test('shares, moves and changes a task from the panel', async ({ app, api, page }) => {
+    await app.open({}, { path });
+    await page.getByRole('button', { name: '#203 Fix crash' }).click();
+    const task = panel(page, 203);
+    await task.getByRole('button', { name: 'Red Panda' }).click();
+    await expect(row(page, 203)).toHaveCount(2);
+    await expect.poll(() => api.writes.length).toBe(1);
+    await task.getByRole('button', { name: 'Panda Tester' }).click();
+    await expect(row(page, 203)).toHaveCount(1);
+    await task.getByRole('button', { name: 'low' }).click();
+    await task.getByRole('button', { name: 'Change package' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Security' }).click();
-    await edit('labels');
+    await task.getByRole('button', { name: 'Change labels' }).click();
     await page.getByRole('dialog').getByLabel('Cutover').check();
-    await page.getByRole('dialog').getByLabel('Wishlist').check();
     await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
-    await edit('assignees');
-    await page.getByRole('dialog').getByLabel('Red Panda').check();
-    await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
-    for (const text of ['high', 'Security', 'Cutover', 'Wishlist', 'Red Panda']) await expect(row).toContainText(text);
-    await expect.poll(() => api.writes.map(({ body }) => body)).toEqual([{ priority: 'high' }, { package: 'k2' }, { labels: ['l2', 'l1'] }, { assignees: ['u2'] }]);
-    await page.reload();
-    await expect(row).toContainText('Security');
+    await expect(task).toContainText('Security');
+    await expect(task).toContainText('Cutover');
+    await expect.poll(() => api.writes.map(({ body }) => body)).toEqual([{ assignees: [me.id, 'u2'] }, { assignees: ['u2'] }, { priority: 'low' }, { package: 'k2' }, { labels: ['l2'] }]);
+    await task.getByRole('button', { name: 'Back to the backlog' }).click();
+    await expect(row(backlog(page), 203)).toBeVisible();
 });
 
 test('edits several tasks at once, keeping what each one already had', async ({ app, api, page }) => {
     await app.open({}, { path });
-    await page.getByLabel('Select every task in New').check();
-    await page.getByLabel('Select task 203').check();
-    const bar = page.getByRole('toolbar', { name: 'Selected tasks' });
-    await expect(bar).toContainText('3 selected · 13 points · 52h');
-    await bar.getByRole('button', { name: 'Labels' }).click();
+    await page.getByLabel('Select every task in the backlog').check();
+    const toolbar = page.getByRole('toolbar', { name: 'Selected tasks' });
+    await expect(toolbar).toContainText('2 selected · 5 points · 20h');
+    await toolbar.getByRole('button', { name: 'Labels' }).click();
     const editor = page.getByRole('dialog', { name: 'Change labels' });
-    await expect(editor).toContainText('1 of 3');
+    await expect(editor).toContainText('1 of 2');
     await editor.getByLabel('Cutover').check();
     await editor.getByRole('button', { name: 'Apply' }).click();
-    await expect(app.toast('3 tasks updated.')).toBeVisible();
-    expect(Object.fromEntries(api.writes.map(write => [write.path.slice(-4), write.body?.labels]))).toEqual({ b201: ['l1', 'l2'], b202: ['l2'], b203: ['l2'] });
+    await expect.poll(() => Object.fromEntries(api.writes.map(write => [write.path.slice(-4), write.body?.labels]))).toEqual({ b201: ['l1', 'l2'], b202: ['l2'] });
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => api.tasks.slice(0, 2).map(({ labels }) => (labels as typeof api.labels).map(({ id }) => id))).toEqual([['l1'], []]);
 
     // A filter hides a selected task, so it is left out of the next change.
-    await page.getByLabel('Search tasks').fill('idea');
-    await expect(bar).toContainText('1 selected');
-});
-
-test('adds tasks to the sprint and takes them out', async ({ app, api, page }) => {
-    await app.open({}, { path });
-    await page.getByLabel('Select task 201').check();
-    await page.getByRole('button', { name: 'Move to To Do' }).click();
-    await expect(app.toast('Task #201 moved to To Do.')).toBeVisible();
-    await expect(section(page, 'To Do')).toContainText('Design export');
-    await expect(cells(page, 'Panda Tester').first()).toHaveText('26');
-    await page.getByLabel('Select task 201').check();
-    await page.getByRole('button', { name: 'Back to New' }).click();
-    await expect(cells(page, 'Panda Tester').first()).toHaveText('21');
-    expect(api.writes.map(write => write.path)).toEqual(['/data/dev.tasks/b201/readyForDevelopment', '/data/dev.tasks/b201/backToNew']);
+    await page.getByLabel('Search the backlog').fill('idea');
+    await expect(toolbar).toContainText('1 selected');
+    await toolbar.getByLabel('Give the selected tasks to').selectOption('Nobody yet');
+    await expect(row(lane(page, 'Nobody yet'), 202)).toBeVisible();
 });
 
 test('puts back what could not be saved and says which task it was', async ({ app, api, page }) => {
     api.lockedTasks = ['b202'];
     await app.open({}, { path });
-    await page.getByLabel('Select every task in New').check();
+    await row(backlog(page), 202).dragTo(lane(page, 'Red Panda'));
+    await expect(app.toast('Could not change #202.')).toBeVisible();
+    await expect(row(backlog(page), 202)).toBeVisible();
+    await page.getByLabel('Select every task in the backlog').check();
     await page.getByRole('toolbar').getByRole('button', { name: 'Priority' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'hotfix' }).click();
-    await expect(app.toast('Could not change #202.')).toBeVisible();
-    await expect(page.locator('#task-b201')).toContainText('hotfix');
-    await expect(page.locator('#task-b202')).toContainText('low');
+    await expect(row(page, 201).getByLabel('hotfix priority')).toBeVisible();
+    await expect(row(page, 202).getByLabel('low priority')).toBeVisible();
 });
 
-test('closes the quick edit with Escape without changing anything', async ({ app, api, page }) => {
+test('says when the board puts a task in another sprint', async ({ app, api, page }) => {
+    // Above the planned card, To Do belongs to the sprint in progress.
+    api.tasks = [...tasks.slice(0, 5), release(9, 'toDo'), ...tasks.slice(5)];
     await app.open({}, { path });
-    const button = page.getByRole('button', { name: 'Change priority of task 202' });
-    await button.click();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(button).toBeFocused();
-    expect(api.writes).toEqual([]);
+    await expect(page.getByLabel('Sprint', { exact: true }).locator('option:checked')).toHaveText('Release 9, planned');
+    await row(backlog(page), 201).dragTo(lane(page, 'Red Panda'));
+    await expect(app.toast('#201 moved to To Do, where the board puts it in Release 8.')).toBeVisible();
 });
 
-test('searches, filters and remembers the project and closed sections', async ({ app, page }) => {
-    await app.open({ backlogTab: 'development' }, { path });
-    await page.getByRole('button', { name: 'Pending approval' }).click();
-    await expect(section(page, 'In Review')).toContainText('1 of 2');
-    await expect(section(page, 'In Progress')).toContainText('No tasks match the current filters.');
-    // The other tab doesn't offer that filter, so it doesn't apply there.
-    await page.getByRole('tab', { name: 'To plan' }).click();
-    await expect(section(page, 'New').getByRole('listitem')).toHaveCount(2);
-    await page.getByLabel('Search tasks').fill('wishlist reports');
-    await expect(section(page, 'New').getByRole('listitem')).toContainText('Design export');
-
+test('works with several projects and remembers the last one', async ({ app, page }) => {
+    await app.open({}, { path });
+    await backlog(page).getByRole('button', { name: 'No complexity' }).click();
+    await expect(backlog(page)).toContainText('1 of 2');
+    await page.getByLabel('Search the backlog').fill('design');
+    await expect(backlog(page)).toContainText('No tasks match');
     await page.getByLabel('Project').selectOption('p2');
-    await expect(page.getByText('Elsewhere')).toBeVisible();
-    await expect(page.getByText('no sprint to add up')).toBeVisible();
-    await page.getByRole('button', { name: /^To Do/ }).click();
+    await expect(row(backlog(page), 299)).toBeVisible();
+    await expect(page.getByLabel('Sprint', { exact: true }).locator('option:checked')).toHaveText('No release yet, planned');
     await page.reload();
-    await expect(page.getByText('Elsewhere')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^To Do/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(row(backlog(page), 299)).toBeVisible();
+});
+
+test('compares sprints', async ({ app, page }) => {
+    await app.open({ planningView: 'history' }, { path });
+    const table = page.getByRole('table');
+    await expect(table.getByRole('columnheader')).toHaveText(['Points', 'R4', 'R5', 'R6', 'R7', 'R8', 'Average']);
+    await expect(table.getByRole('row', { name: /^Panda Tester/ }).getByRole('cell')).toHaveText(['3', '8', '13', '1', '21', '8']);
+    await expect(table.getByRole('row', { name: /^Total/ }).getByRole('cell')).toHaveText(['3', '8', '18', '14', '21', '10']);
 });
 
 test('shows a task with its notes, without running what is inside them', async ({ app, page }) => {
-    await app.open({ backlogTab: 'development' }, { path });
-    await page.getByRole('button', { name: 'Review me' }).click();
-    const modal = page.locator('#taskModal');
-    await expect(modal).toContainText('Goal');
-    await expect(modal).toContainText('Red Panda: changes requested');
-    await expect(modal.locator('.list-group-item').first()).toContainText('Second note');
-    await modal.getByLabel('Newest first').click();
-    await expect(modal.locator('.list-group-item').first()).toContainText('First note');
+    await app.open({}, { path });
+    await page.getByLabel('Sprint', { exact: true }).selectOption({ label: 'Release 7, in review' });
+    await page.getByRole('button', { name: '#207 Review me' }).click();
+    const task = panel(page, 207);
+    await expect(task).toContainText('Goal');
+    await expect(task).toContainText('Red Panda: changes requested');
+    await expect(task.locator('.list-group-item').first()).toContainText('Second note');
+    await task.getByLabel('Newest first').click();
+    await expect(task.locator('.list-group-item').first()).toContainText('First note');
     expect(await page.evaluate(() => 'hacked' in window)).toBe(false);
-    await expect(modal.locator('script, style, [onerror]')).toHaveCount(0);
+    await expect(task.locator('script, style, [onerror]')).toHaveCount(0);
+});
+
+test('edits a description as Markdown', async ({ app, api, page }) => {
+    api.tasks = tasks.map(item => item.id === 'b203' ? { ...item, description: '<p style="color:red">Old <b>text</b></p>' } : item);
+    await app.open(keys, { path });
+    await page.getByRole('button', { name: '#203 Fix crash' }).click();
+    const task = panel(page, 203);
+    await task.getByRole('button', { name: 'Edit in Markdown' }).click();
+    const editor = task.getByRole('textbox', { name: 'Description in Markdown' });
+    await expect(editor).toHaveText('Old **text**');
+    await expect(task.getByRole('alert')).toContainText('this is lost: colors');
+    await expect(task.getByRole('button', { name: 'Save' })).toBeDisabled();
+    // Letters are text here, not shortcuts, not even the one that opens the focus timer.
+    await editor.press('Control+End');
+    await page.keyboard.type(' jump 4');
+    await expect(page.locator('#pomodoroModal')).toHaveCount(0);
+    expect(api.writes).toEqual([]);
+
+    // Looking at another task doesn't lose what was written.
+    await task.getByRole('button', { name: 'Next task' }).click();
+    await panel(page, 205).getByRole('button', { name: 'Previous task' }).click();
+    await task.getByRole('button', { name: 'Edit in Markdown' }).click();
+    await expect(editor).toHaveText('Old **text** jump 4');
+    await task.getByRole('button', { name: 'Save' }).click();
+    await expect(task.locator('.safe-html')).toHaveText('Old text jump 4');
+    expect(api.writes.map(({ body }) => body)).toEqual([{ description: '<p>Old <strong>text</strong> jump 4</p>' }]);
+});
+
+test("does not overwrite someone else's description", async ({ app, api, page }) => {
+    await app.open({}, { path });
+    await page.getByRole('button', { name: '#203 Fix crash' }).click();
+    const task = panel(page, 203);
+    await task.getByRole('button', { name: 'Edit in Markdown' }).click();
+    await task.getByRole('textbox', { name: 'Description in Markdown' }).fill('Mine');
+    api.tasks = api.tasks.map(item => item.id === 'b203' ? { ...item, description: '<p>Theirs</p>' } : item);
+    await task.getByRole('button', { name: 'Save' }).click();
+    await expect(app.toast('Someone else changed this description')).toBeVisible();
+    await expect(task.getByRole('textbox', { name: 'Description in Markdown' })).toHaveText('Mine');
+    expect(api.writes).toEqual([]);
+});
+
+test('uses Vim keys in the editor without closing it with Escape', async ({ app, page }) => {
+    await app.open({ ...keys, vimKeys: 'true' }, { path });
+    await page.getByRole('button', { name: '#203 Fix crash' }).click();
+    const task = panel(page, 203);
+    await task.getByRole('button', { name: 'Edit in Markdown' }).click();
+    const editor = task.getByRole('textbox', { name: 'Description in Markdown' });
+    await expect(editor).toBeFocused();
+    await page.keyboard.type('ihello');
+    await page.keyboard.press('Escape');
+    await page.keyboard.type('x');
+    await expect(editor).toHaveText('hell');
 });
 
 test('loads every task when there are more than Solutions returns at once', async ({ app, api, page }) => {
     api.tasks = Array.from({ length: 2300 }, (_, i) => task(i, `Bulk item-${i}`, 'new'));
     await app.open({}, { path });
-    await expect(page.locator('#backlog-new li')).toHaveCount(200);
+    await expect(backlog(page).getByRole('listitem')).toHaveCount(200);
     await expect(page.getByRole('button', { name: 'Show all 2300 tasks' })).toBeVisible();
-    await page.getByLabel('Search tasks').fill('item-2299');
-    await expect(section(page, 'New').getByRole('listitem')).toHaveCount(1);
+    await page.getByLabel('Search the backlog').fill('item-2299');
+    await expect(backlog(page).getByRole('listitem')).toHaveCount(1);
 });
 
 test('offers to retry when tasks fail to load', async ({ app, page }) => {
@@ -210,7 +338,7 @@ test('offers to retry when tasks fail to load', async ({ app, page }) => {
     await expect(page.locator('main').getByRole('alert')).toContainText('could not be loaded');
     fail = false;
     await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(section(page, 'New').getByRole('listitem')).toHaveCount(2);
+    await expect(backlog(page).getByRole('listitem')).toHaveCount(2);
 });
 
 test('returns to the login screen when the session expires while saving', async ({ app, api, page }) => {
@@ -222,25 +350,28 @@ test('returns to the login screen when the session expires while saving', async 
     expect(await app.stored('token')).toBeNull();
 });
 
-for (const [name, theme, width] of [['dark', 'dark', 1280], ['light', 'light', 1280], ['mobile', 'dark', 390]] as const) {
-    test(`planning looks right, ${name}`, async ({ app, page }) => {
+for (const theme of ['dark', 'light']) {
+    test(`planning looks right, ${theme}`, async ({ app, page }) => {
         const problems: string[] = [];
         page.on('console', message => { if (['error', 'warning'].includes(message.type())) problems.push(message.text()); });
         page.on('pageerror', error => problems.push(error.message));
-        await page.setViewportSize({ width, height: 844 });
-        await app.open({ theme }, { path });
-        await expect(summary(page)).toContainText('Average of last 3');
+        await page.setViewportSize({ width: 1440, height: 800 });
+        await app.open({ theme, ...keys }, { path });
+        await expect(bar(page)).toContainText('Usual sprint');
         await expect(app.toast('Logged in')).toBeVisible();
         await page.clock.runFor(8_000);
         await expect(page.locator('.toast')).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         await page.getByLabel('Select task 202').check();
-        await expect(page).toHaveScreenshot(`backlog-${name}.png`, { fullPage: true });
-        await page.getByRole('button', { name: 'Change labels of task 201' }).click();
-        await expect(page.locator('#fieldEditor')).toHaveScreenshot(`field-editor-${name}.png`);
+        await expect(page).toHaveScreenshot(`backlog-${theme}.png`);
+        await page.getByRole('button', { name: 'Clear selection' }).click();
+        await page.getByRole('button', { name: '#203 Fix crash' }).click();
+        await expect(panel(page, 203)).toContainText('No description.');
+        await panel(page, 203).getByRole('button', { name: 'Change labels' }).click();
+        await expect(page).toHaveScreenshot(`backlog-panel-${theme}.png`);
         await page.keyboard.press('Escape');
-        await page.getByRole('button', { name: 'Fix crash' }).click();
-        await expect(page.locator('#taskModal')).toContainText('No description.');
+        await page.getByRole('button', { name: 'History' }).click();
+        await expect(page).toHaveScreenshot(`backlog-history-${theme}.png`);
         expect(problems).toEqual([]);
     });
 }

@@ -1,25 +1,23 @@
-import { codecs, createPreferences, parseStringArray } from '@/shared/preferences/createPreferences';
-import { TAB_KEYS, type BacklogTab } from '../model/tabs';
+import { codecs, createPreferences } from '@/shared/preferences/createPreferences';
+
+export type PlanningView = 'plan' | 'history';
 
 interface BacklogPreferences {
     backlogProject: string | null;
-    backlogTab: BacklogTab;
-    /** Statuses whose section is closed. */
-    backlogCollapsed: string[];
+    planningView: PlanningView;
+    /** Show only what each developer adds up to, to have everyone in view. */
+    hideSprintTasks: boolean;
     notesNewestFirst: boolean;
+    /** Vim keys in the description editor. */
+    vimKeys: boolean;
 }
 
 export const useBacklogPreferences = createPreferences<BacklogPreferences>({
     backlogProject: codecs.text(),
-    backlogTab: codecs.option<BacklogTab>(TAB_KEYS, 'planning'),
-    backlogCollapsed: codecs.json(parseStringArray),
+    planningView: codecs.option<PlanningView>(['plan', 'history'], 'plan'),
+    hideSprintTasks: codecs.boolean(false),
     notesNewestFirst: codecs.boolean(true),
+    vimKeys: codecs.boolean(false),
 });
 
 export const setBacklogPreferences = (change: Partial<BacklogPreferences>): void => useBacklogPreferences.setState(change);
-
-export function toggleSection(status: string): void {
-    useBacklogPreferences.setState(({ backlogCollapsed: closed }) => ({
-        backlogCollapsed: closed.includes(status) ? closed.filter(item => item !== status) : [...closed, status],
-    }));
-}

@@ -23,7 +23,8 @@ describe('backlog filters', () => {
     it('combines filters', () => {
         expect(ids('', 'myTasks')).toEqual(['a']);
         expect(ids('', 'missingComplexity')).toEqual(['b']);
-        expect(ids('', 'pendingApproval')).toEqual(['b']);
+        expect(ids('', 'missingLabels', 'myTasks')).toEqual(['a']);
+        expect(ids('', 'highPriority')).toEqual([]);
         expect(ids('', 'myTasks', 'missingComplexity')).toEqual([]);
     });
 });

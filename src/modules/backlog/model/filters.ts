@@ -1,12 +1,14 @@
 import { isAssignedTo, needsComplexity, type Task } from '@/entities/tasks/model';
 
-export const FILTER_LABELS = { myTasks: 'My tasks', missingComplexity: 'Missing complexity', pendingApproval: 'Pending approval' };
+export const FILTER_LABELS = { highPriority: 'High priority', missingComplexity: 'No complexity', missingLabels: 'No labels', myTasks: 'My tasks' };
 export type FilterKey = keyof typeof FILTER_LABELS;
+export const FILTER_KEYS = Object.keys(FILTER_LABELS) as FilterKey[];
 
 const TESTS: Record<FilterKey, (task: Task, userId: string) => boolean> = {
     myTasks: isAssignedTo,
     missingComplexity: needsComplexity,
-    pendingApproval: task => task.status === 'inReview' && task.reviewStatus !== 'approved',
+    highPriority: ({ priority }) => priority === 'high' || priority === 'hotfix',
+    missingLabels: ({ labels }) => !labels?.length,
 };
 
 function searchText(task: Task): string {

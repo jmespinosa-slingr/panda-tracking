@@ -1,56 +1,59 @@
-import { memo, type ReactNode } from 'react';
-import type { Task } from '@/entities/tasks/model';
-import { complexityLabel, MISSING, PLAIN, PRIORITY_COLORS, ReviewBadges } from './badges';
-import type { Edit, EditableField } from './FieldEditor';
+import { memo } from 'react';
+import { statusName, STORY_POINTS, type Task } from '@/entities/tasks/model';
+import type { Edit } from './FieldEditor';
 
-interface TaskRowProps {
-    task: Task;
-    /** Number of the release the task belongs to. */
-    release: number | undefined;
-    selected: boolean;
-    onSelect: (ids: string[], selected: boolean) => void;
+export interface RowActions {
     onOpen: (task: Task) => void;
+    onSelect: (task: Task, selected: boolean) => void;
     onEdit: (edit: Edit) => void;
+    /** Starts dragging it, with the rest of the selection when it is part of it. */
+    onDrag: (task: Task, from?: string) => void;
 }
 
-/** One task in a section, with its fields as buttons that change them. It only redraws when the task changes. */
-export const TaskRow = memo(function TaskRow({ task, release, selected, onSelect, onOpen, onEdit }: TaskRowProps) {
-    const title = <button type="button" className="btn btn-link task-title" onClick={() => onOpen(task)}>{task.title}</button>;
-    if (task.type === 'release') {
-        return (
-            <li id={`task-${task.id}`} className="list-group-item task-row task-row-release">
-                <i className="bi bi-flag-fill text-primary" aria-hidden="true" />
-                <div className="d-flex flex-wrap align-items-center gap-2"><span className="text-body-secondary small">#{task.number}</span>{title}</div>
-            </li>
-        );
-    }
-    const field = (name: EditableField, className: string, content: ReactNode) => (
-        <button type="button" className={`task-field ${className}`} aria-label={`Change ${name} of task ${task.number}`} title={`Change ${name}`} onClick={event => onEdit({ field: name, tasks: [task], target: event.currentTarget })}>{content}</button>
-    );
-    const names = task.assignees?.map(({ label }) => label).join(', ');
+interface TaskRowProps extends RowActions {
+    task: Task;
+    /** The person whose list it is in. */
+    person?: string;
+    /** Only backlog tasks can be selected. */
+    selected?: boolean;
+    current: boolean;
+    open: boolean;
+}
+
+/** One task in one line. It only redraws when something about it changes. */
+export const TaskRow = memo(function TaskRow({ task, person, selected, current, open, onOpen, onSelect, onEdit, onDrag }: TaskRowProps) {
+    const { number, title, priority, complexity, status, assignees } = task;
+    const shared = person !== undefined && (assignees?.length ?? 0) > 1;
+    const names = assignees?.map(({ label }) => label).join(', ');
+    const firstNames = assignees?.map(({ label }) => label.split(' ')[0]).join(', ');
     return (
-        <li id={`task-${task.id}`} className={`list-group-item task-row ${task.priority === 'hotfix' ? 'task-row-hotfix' : ''} ${selected ? 'task-row-selected' : ''}`}>
-            <input type="checkbox" className="form-check-input" aria-label={`Select task ${task.number}`} checked={selected} onChange={event => onSelect([task.id], event.target.checked)} />
-            <div className="flex-grow-1 task-row-text">
-                <div className="d-flex flex-wrap align-items-center gap-2">
-                    <span className="text-body-secondary small">#{task.number}</span>
-                    {title}
-                    {task.type && <span className={`badge ${PLAIN}`}>{task.type}</span>}
-                    {release !== undefined && <span className="badge text-primary-emphasis bg-primary-subtle">Release {release}</span>}
-                </div>
-                <div className="d-flex flex-wrap align-items-center gap-2 mt-1 small">
-                    {field('assignees', 'text-body-secondary', <><i className="bi bi-person me-1" aria-hidden="true" />{names || 'Unassigned'}</>)}
-                    {field('package', 'text-body-secondary', <><i className="bi bi-box me-1" aria-hidden="true" />{task.package?.label ?? 'No package'}</>)}
-                    {field('labels', 'text-body-secondary d-inline-flex flex-wrap gap-1', task.labels?.length
-                        ? task.labels.map(label => <span key={label.id} className="badge rounded-pill text-bg-secondary">{label.label}</span>)
-                        : <span><i className="bi bi-tag me-1" aria-hidden="true" />No labels</span>)}
-                    <ReviewBadges task={task} />
-                </div>
-            </div>
-            <div className="task-row-size">
-                {field('priority', `badge ${task.priority ? PRIORITY_COLORS[task.priority] : PLAIN}`, task.priority ?? 'No priority')}
-                {field('complexity', `badge ${task.complexity ? PLAIN : MISSING}`, task.complexity ? complexityLabel(task.complexity) : 'Estimate')}
-            </div>
+        <li
+            className={`plan-row ${selected ? 'selected' : ''} ${current ? 'current' : ''} ${open ? 'open' : ''}`}
+            data-task={task.id}
+            draggable
+            onDragStart={event => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', `#${number} ${title}`);
+                onDrag(task, person);
+            }}
+        >
+            {selected !== undefined && <input type="checkbox" className="form-check-input mt-0" aria-label={`Select task ${number}`} checked={selected} onChange={event => onSelect(task, event.target.checked)} />}
+            <span className={`priority-mark ${priority ?? ''}`} role="img" aria-label={priority ? `${priority} priority` : 'No priority'} title={priority ? `${priority} priority` : 'No priority'} />
+            <button type="button" className="plan-row-title" title={title} aria-expanded={open} onClick={() => onOpen(task)}>
+                <span className="text-body-secondary small">#{number}</span>{' '}{title}
+            </button>
+            {person === undefined && names && <span className="plan-row-note" title={names}>{firstNames}</span>}
+            {shared && <i className="bi bi-people text-body-secondary" role="img" aria-label={`Shared: ${names}`} title={`Shared: ${names}`} />}
+            {status !== 'new' && status !== 'toDo' && <span className="plan-row-note">{statusName(status)}</span>}
+            <button
+                type="button"
+                className={`size-chip ${complexity ? '' : 'missing'}`}
+                aria-label={`Change complexity of task ${number}`}
+                title={complexity ? `${STORY_POINTS[complexity]} points` : 'Not estimated'}
+                onClick={event => onEdit({ field: 'complexity', tasks: [task], target: event.currentTarget })}
+            >
+                {complexity?.toUpperCase() ?? '?'}
+            </button>
         </li>
     );
 });

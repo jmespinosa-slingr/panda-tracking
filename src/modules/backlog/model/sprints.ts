@@ -48,6 +48,7 @@ export interface Sprint {
     finished: boolean;
     status: string;
     tasks: number;
+    items: readonly Task[];
     /** Each task counts once. */
     points: number;
     unestimated: number;
@@ -69,6 +70,7 @@ function summarize(release: Task, tasks: readonly Task[]): Sprint {
         status: release.status ?? '',
         finished: FINISHED.includes(release.status ?? ''),
         tasks: tasks.length,
+        items: tasks,
         points: storyPoints(tasks),
         unestimated: tasks.filter(needsComplexity).length,
         unassigned: storyPoints(tasks.filter(task => !task.assignees?.length)),
@@ -85,11 +87,17 @@ export function buildSprints(open: readonly Task[], released: readonly Task[]): 
     };
     for (const task of open) add(releases.get(task.id)?.id, task);
     for (const task of released) if (!isRelease(task)) add(task.release?.id, task);
-    return [...open, ...released]
+    const sprints = [...open, ...released]
         .filter(task => isRelease(task) && stageOf(task) > 0)
-        .map(release => summarize(release, groups.get(release.id) ?? []))
-        .sort((a, b) => b.number - a.number);
+        .map(release => summarize(release, groups.get(release.id) ?? []));
+    // Without a card on the board, what is already in To Do or further along still has to be somewhere.
+    if (!open.some(task => isRelease(task) && stageOf(task) > 0)) sprints.push(summarize(UNNAMED, open.filter(task => stageOf(task) > 0)));
+    return sprints.sort((a, b) => b.number - a.number);
 }
+
+/** Stands for the next sprint while the project has no release card on the board. */
+const UNNAMED: Task = { id: 'unnamed', type: 'release', status: 'toDo', releaseInformation: { number: Infinity } };
+export const sprintName = ({ number }: Sprint): string => Number.isFinite(number) ? `Release ${number}` : 'No release yet';
 
 /** The sprint to plan: the one waiting in To Do or, without one, the one in progress. */
 export const defaultSprint = (sprints: readonly Sprint[]): Sprint | undefined =>

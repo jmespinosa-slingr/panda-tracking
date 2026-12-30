@@ -7,12 +7,12 @@ import { labelsQuery, packagesQuery, type TaskChange } from '@/entities/tasks/ap
 import { HOURS_PER_POINT, STORY_POINTS, type Complexity, type Task, type TaskPriority } from '@/entities/tasks/model';
 import type { Ref } from '@/entities/types';
 import { changeTasks } from '../state/actions';
+import { PRIORITIES } from './badges';
 
 export type EditableField = TaskChange['field'];
 export interface Edit { field: EditableField; tasks: readonly Task[]; target: HTMLElement }
 
 const TITLES: Record<EditableField, string> = { complexity: 'Complexity', priority: 'Priority', package: 'Package', labels: 'Labels', assignees: 'Assignees' };
-const PRIORITIES: TaskPriority[] = ['hotfix', 'high', 'medium', 'low'];
 /** With more options than this, a search box is worth its space. */
 const SEARCH_FROM = 8;
 
