@@ -61,7 +61,7 @@ This app connects directly to the official Solitions REST API but offers a signi
 1. Clone the repository:
 
 ```bash
-git clone git@github.com:espinosajuanma/panda-tracking.git
+git clone git@github.com:jmespinosa-slingr/panda-tracking.git
 cd panda-tracking
 npm install
 ```
