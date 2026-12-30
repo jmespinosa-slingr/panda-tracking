@@ -47,7 +47,7 @@ This app connects directly to the official Solitions REST API but offers a signi
 - **Load by developer**: Points and hours next to the minimum, their average of the last three sprints and what they still have to finish.
 - **Quick estimates**: Set complexity, priority, labels and package from the list, for one task or many. With shortcuts on, estimate and assign without the mouse.
 - **Task panel**: Description, notes and reviews next to the board. Edit descriptions as Markdown, with optional Vim keys.
-- **History**: Points of past sprints, by developer and in total.
+- **History**: Points of past sprints, by developer and in total. Go back in time, or show more than eight at once.
 - **Release of each task**: Worked out from the board, since Solutions only links tasks once released. Tasks below a release card belong to it; To Do tasks above the planned sprint's card belong to the sprint in progress.
 
 ## Tech Stack

@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { statusName, STORY_POINTS, type Task } from '@/entities/tasks/model';
+import { HOURS_PER_POINT, statusName, STORY_POINTS, type Task } from '@/entities/tasks/model';
+import { PriorityMark } from './badges';
 import type { Edit } from './FieldEditor';
 
 export interface RowActions {
@@ -38,7 +39,7 @@ export const TaskRow = memo(function TaskRow({ task, person, selected, current, 
             }}
         >
             {selected !== undefined && <input type="checkbox" className="form-check-input mt-0" aria-label={`Select task ${number}`} checked={selected} onChange={event => onSelect(task, event.target.checked)} />}
-            <span className={`priority-mark ${priority ?? ''}`} role="img" aria-label={priority ? `${priority} priority` : 'No priority'} title={priority ? `${priority} priority` : 'No priority'} />
+            <PriorityMark priority={priority} />
             <button type="button" className="plan-row-title" title={title} aria-expanded={open} onClick={() => onOpen(task)}>
                 <span className="text-body-secondary small">#{number}</span>{' '}{title}
             </button>
@@ -49,7 +50,7 @@ export const TaskRow = memo(function TaskRow({ task, person, selected, current, 
                 type="button"
                 className={`size-chip ${complexity ? '' : 'missing'}`}
                 aria-label={`Change complexity of task ${number}`}
-                title={complexity ? `${STORY_POINTS[complexity]} points` : 'Not estimated'}
+                title={complexity ? `${STORY_POINTS[complexity]} points, ${STORY_POINTS[complexity] * HOURS_PER_POINT} hours` : 'Not estimated'}
                 onClick={event => onEdit({ field: 'complexity', tasks: [task], target: event.currentTarget })}
             >
                 {complexity?.toUpperCase() ?? '?'}

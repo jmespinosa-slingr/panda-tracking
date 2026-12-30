@@ -79,16 +79,19 @@ export default function DescriptionEditor({ taskId, html, onClose }: { taskId: s
     useEffect(() => view.current?.dispatch({ effects: keys.reconfigure(vimKeys ? vim() : []) }), [vimKeys, keys]);
 
     return (
-        <div className="description-editor">
-            {lost.length > 0 && <div className="alert alert-warning small py-2 mb-2" role="alert">Markdown can't keep everything in this description. If you save changes, this is lost: {lost.join(', ')}.</div>}
-            <div ref={box} hidden={preview} />
-            {preview && <div className="border rounded p-2"><SafeHtml html={toHtml(text)} /></div>}
-            <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
-                <button type="button" className="btn btn-sm btn-primary" disabled={!changed || saving} title="Ctrl+Enter" onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</button>
-                <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { drafts.delete(taskId); onClose(); }}>{changed ? 'Discard' : 'Close'}</button>
-                <button type="button" className="btn btn-sm btn-outline-secondary" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? 'Write' : 'Preview'}</button>
-                <div className="ms-auto"><CheckField id="vimKeys" isSwitch label="Vim keys" labelClassName="small" checked={vimKeys} onChange={value => setBacklogPreferences({ vimKeys: value })} /></div>
+        <>
+            <div className="modal-body description-editor">
+                {lost.length > 0 && <div className="alert alert-warning small py-2 mb-2" role="alert">Markdown can't keep everything in this description. If you save changes, this is lost: {lost.join(', ')}.</div>}
+                <div ref={box} hidden={preview} />
+                {preview && <div className="description-preview border rounded p-3"><SafeHtml html={toHtml(text)} /></div>}
             </div>
-        </div>
+            <div className="modal-footer">
+                <div className="me-auto"><CheckField id="vimKeys" isSwitch label="Vim keys" labelClassName="small" checked={vimKeys} onChange={value => setBacklogPreferences({ vimKeys: value })} /></div>
+                {changed && <button type="button" className="btn btn-outline-danger" onClick={() => { drafts.delete(taskId); onClose(); }}>Discard changes</button>}
+                <button type="button" className="btn btn-outline-secondary" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? 'Write' : 'Preview'}</button>
+                <button type="button" className="btn btn-secondary" title={changed ? 'Your changes stay here until you save or discard them' : undefined} onClick={onClose}>Close</button>
+                <button type="button" className="btn btn-primary" disabled={!changed || saving} title="Ctrl+Enter" onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</button>
+            </div>
+        </>
     );
 }

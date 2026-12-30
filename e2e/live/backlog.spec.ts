@@ -14,8 +14,10 @@ test('estimates a task, writes its description and adds it to the sprint', async
     const panel = page.getByRole('complementary', { name: `Task ${number}` });
     await panel.getByRole('button', { name: 'Edit in Markdown' }).click();
     const text = `Written at ${Date.now()}`;
-    await panel.getByRole('textbox', { name: 'Description in Markdown' }).fill(`## Goal\n\n- **${text}**`);
-    await panel.getByRole('button', { name: 'Save' }).click();
+    const modal = page.locator('#descriptionModal');
+    await modal.getByRole('textbox', { name: 'Description in Markdown' }).fill(`## Goal\n\n- **${text}**`);
+    await modal.getByRole('button', { name: 'Save' }).click();
+    await expect(modal).toHaveCount(0);
     await expect(panel.locator('.safe-html').first()).toContainText(text);
     await panel.getByRole('button', { name: 'Close task' }).click();
 

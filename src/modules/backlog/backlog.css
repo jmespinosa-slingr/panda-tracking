@@ -30,7 +30,8 @@ header:has(~ main > .planner) .navbar {
     --series-8: #eb6263;
 }
 
-.planner .btn-outline-secondary:not(:hover, :disabled) {
+.planner .btn-outline-secondary:not(:hover, :disabled),
+#descriptionModal .btn-outline-secondary:not(:hover) {
     color: var(--bs-body-color);
 }
 
@@ -167,28 +168,33 @@ header:has(~ main > .planner) .navbar {
 }
 
 .priority-mark {
+    display: inline-block;
     flex-shrink: 0;
-    width: 0.65rem;
-    height: 0.65rem;
+    width: 0.7rem;
+    height: 0.7rem;
     border: 1px solid var(--bs-secondary-color);
     border-radius: 2px;
 }
 
 .priority-mark.hotfix {
+    border-color: #dc3545;
     border-radius: 50%;
-    border-color: var(--bs-danger);
-    background: var(--bs-danger);
-    box-shadow: 0 0 0 2px var(--bs-danger-border-subtle);
+    background: #dc3545;
 }
 
 .priority-mark.high {
-    border-color: var(--bs-warning);
-    background: var(--bs-warning);
+    border-color: #fd7e14;
+    background: #fd7e14;
 }
 
 .priority-mark.medium {
-    border-color: var(--bs-info);
-    background: var(--bs-info);
+    border-color: #d9a406;
+    background: #ffd43b;
+}
+
+.priority-mark.low {
+    border-color: #adb5bd;
+    background: #dee2e6;
 }
 
 .size-chip {
@@ -314,11 +320,15 @@ header:has(~ main > .planner) .navbar {
     gap: 0.35rem;
 }
 
+.description-editor .cm-editor,
+.description-preview {
+    height: 55vh;
+    overflow: auto;
+}
+
 .description-editor .cm-editor {
-    max-height: 60vh;
     border: 1px solid var(--bs-border-color);
     border-radius: var(--bs-border-radius);
-    font-size: 0.875rem;
 }
 
 .bulk-bar {
@@ -381,7 +391,19 @@ header:has(~ main > .planner) .navbar {
     gap: clamp(0.5rem, 2vw, 2rem);
     margin-inline: 1rem;
     /* Room for the name of the average line. */
-    padding-right: 10rem;
+    padding-right: 12rem;
+}
+
+.history-range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 1rem 0;
+}
+
+.history-scroll {
+    overflow-x: auto;
 }
 
 .history-chart {

@@ -256,6 +256,47 @@ test('compares sprints', async ({ app, page }) => {
     await expect(table.getByRole('row', { name: /^Total/ }).getByRole('cell')).toHaveText(['3', '8', '18', '14', '21', '10']);
 });
 
+test('goes back in time in the history, and shows more at once', async ({ app, api, page }) => {
+    api.tasks = [release(30, 'inProgress'), task(400, 'Now', 'inProgress', { complexity: 's', assignees: [me] }),
+        ...Array.from({ length: 20 }, (_, i) => 29 - i).flatMap(number => [release(number, 'released'), delivered(500 + number, number, 'm')])];
+    await app.open({ planningView: 'history' }, { path });
+    const heads = page.getByRole('columnheader');
+    await expect(page.getByText('Release 23 to Release 30 · 8 of 21')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Newer' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Older' }).click();
+    await expect(page.getByText('Release 15 to Release 22')).toBeVisible();
+    await page.getByRole('button', { name: 'Older' }).click();
+    // The last step stops at the first release instead of leaving gaps.
+    await expect(page.getByText('Release 10 to Release 17')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Older' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Newer' }).click();
+    await expect(page.getByText('Release 18 to Release 25')).toBeVisible();
+    await page.getByLabel('Show').selectOption('All releases');
+    await expect(heads).toHaveCount(23);
+    await expect(page.getByText('average of R27, R28, R29: 3')).toBeVisible();
+    await page.reload();
+    await expect(heads).toHaveCount(23);
+});
+
+test('keeps the page still when a menu opens', async ({ app, api, page }) => {
+    api.tasks = [...Array.from({ length: 40 }, (_, i) => task(i, `Idea ${i}`, 'new', { complexity: 's' })), ...tasks];
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await app.open({}, { path });
+    const scroll = () => page.evaluate(() => [scrollY, ...[...document.querySelectorAll('.planner-scroll')].map(({ scrollTop }) => scrollTop)].some(Boolean));
+    await page.getByRole('button', { name: 'Change complexity of task 3', exact: true }).click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: /^S / })).toBeFocused();
+    expect(await scroll()).toBe(false);
+    await page.getByRole('dialog').getByRole('button', { name: /^L / }).click();
+    await expect(row(page, 3)).toContainText('L');
+    expect(await scroll()).toBe(false);
+    await page.getByRole('button', { name: '#203 Fix crash' }).click();
+    await panel(page, 203).getByRole('button', { name: 'L 5' }).hover();
+    await expect(page.getByRole('tooltip')).toHaveText('20 hours');
+    await panel(page, 203).getByRole('button', { name: 'Change labels' }).click();
+    await expect(page.getByRole('dialog').getByLabel('Cutover')).toBeFocused();
+    expect(await scroll()).toBe(false);
+});
+
 test('shows a task with its notes, without running what is inside them', async ({ app, page }) => {
     await app.open({}, { path });
     await page.getByLabel('Sprint', { exact: true }).selectOption({ label: 'Release 7, in review' });
@@ -270,51 +311,65 @@ test('shows a task with its notes, without running what is inside them', async (
     await expect(task.locator('script, style, [onerror]')).toHaveCount(0);
 });
 
+/** Opens the description of a task in the editor. */
+async function editDescription(page: Page, number: number) {
+    await panel(page, number).getByRole('button', { name: 'Edit in Markdown' }).click();
+    const modal = page.locator('#descriptionModal');
+    return { modal, editor: modal.getByRole('textbox', { name: 'Description in Markdown' }) };
+}
+
 test('edits a description as Markdown', async ({ app, api, page }) => {
     api.tasks = tasks.map(item => item.id === 'b203' ? { ...item, description: '<p style="color:red">Old <b>text</b></p>' } : item);
     await app.open(keys, { path });
     await page.getByRole('button', { name: '#203 Fix crash' }).click();
-    const task = panel(page, 203);
-    await task.getByRole('button', { name: 'Edit in Markdown' }).click();
-    const editor = task.getByRole('textbox', { name: 'Description in Markdown' });
+    const { modal, editor } = await editDescription(page, 203);
     await expect(editor).toHaveText('Old **text**');
-    await expect(task.getByRole('alert')).toContainText('this is lost: colors');
-    await expect(task.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(modal.getByRole('alert')).toContainText('this is lost: colors');
+    await expect(modal.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(modal.getByRole('button', { name: 'Close', exact: true })).toHaveCount(2);
     // Letters are text here, not shortcuts, not even the one that opens the focus timer.
     await editor.press('Control+End');
-    await page.keyboard.type(' jump 4');
+    await page.keyboard.type(' jump 4q');
     await expect(page.locator('#pomodoroModal')).toHaveCount(0);
     expect(api.writes).toEqual([]);
 
-    // Looking at another task doesn't lose what was written.
+    // Closing, in any way, or looking at another task doesn't lose what was written.
+    await modal.locator('.btn-close').click();
+    await expect(modal).toHaveCount(0);
+    const task = panel(page, 203);
+    await expect(task).toContainText('Unsaved changes');
     await task.getByRole('button', { name: 'Next task' }).click();
     await panel(page, 205).getByRole('button', { name: 'Previous task' }).click();
-    await task.getByRole('button', { name: 'Edit in Markdown' }).click();
-    await expect(editor).toHaveText('Old **text** jump 4');
-    await task.getByRole('button', { name: 'Save' }).click();
-    await expect(task.locator('.safe-html')).toHaveText('Old text jump 4');
-    expect(api.writes.map(({ body }) => body)).toEqual([{ description: '<p>Old <strong>text</strong> jump 4</p>' }]);
+    await editDescription(page, 203);
+    await expect(editor).toHaveText('Old **text** jump 4q');
+    await modal.locator('.modal-footer').getByRole('button', { name: 'Close' }).click();
+    await expect(modal).toHaveCount(0);
+    await editDescription(page, 203);
+    await modal.getByRole('button', { name: 'Save' }).click();
+    await expect(modal).toHaveCount(0);
+    await expect(task.locator('.safe-html')).toHaveText('Old text jump 4q');
+    await expect(task).not.toContainText('Unsaved changes');
+    expect(api.writes.map(({ body }) => body)).toEqual([{ description: '<p>Old <strong>text</strong> jump 4q</p>' }]);
 });
 
 test("does not overwrite someone else's description", async ({ app, api, page }) => {
     await app.open({}, { path });
     await page.getByRole('button', { name: '#203 Fix crash' }).click();
-    const task = panel(page, 203);
-    await task.getByRole('button', { name: 'Edit in Markdown' }).click();
-    await task.getByRole('textbox', { name: 'Description in Markdown' }).fill('Mine');
+    const { modal, editor } = await editDescription(page, 203);
+    await editor.fill('Mine');
     api.tasks = api.tasks.map(item => item.id === 'b203' ? { ...item, description: '<p>Theirs</p>' } : item);
-    await task.getByRole('button', { name: 'Save' }).click();
+    await modal.getByRole('button', { name: 'Save' }).click();
     await expect(app.toast('Someone else changed this description')).toBeVisible();
-    await expect(task.getByRole('textbox', { name: 'Description in Markdown' })).toHaveText('Mine');
+    await expect(editor).toHaveText('Mine');
     expect(api.writes).toEqual([]);
+    await modal.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(panel(page, 203)).not.toContainText('Unsaved changes');
 });
 
 test('uses Vim keys in the editor without closing it with Escape', async ({ app, page }) => {
     await app.open({ ...keys, vimKeys: 'true' }, { path });
     await page.getByRole('button', { name: '#203 Fix crash' }).click();
-    const task = panel(page, 203);
-    await task.getByRole('button', { name: 'Edit in Markdown' }).click();
-    const editor = task.getByRole('textbox', { name: 'Description in Markdown' });
+    const { editor } = await editDescription(page, 203);
     await expect(editor).toBeFocused();
     await page.keyboard.type('ihello');
     await page.keyboard.press('Escape');
@@ -370,6 +425,11 @@ for (const theme of ['dark', 'light']) {
         await panel(page, 203).getByRole('button', { name: 'Change labels' }).click();
         await expect(page).toHaveScreenshot(`backlog-panel-${theme}.png`);
         await page.keyboard.press('Escape');
+        const { modal, editor } = await editDescription(page, 203);
+        await editor.fill('## Goal\n\n- One **thing**');
+        await expect(modal).toHaveCSS('opacity', '1');
+        await expect(page).toHaveScreenshot(`backlog-editor-${theme}.png`, { mask: [page.locator('.cm-cursorLayer')] });
+        await modal.getByRole('button', { name: 'Discard changes' }).click();
         await page.getByRole('button', { name: 'History' }).click();
         await expect(page).toHaveScreenshot(`backlog-history-${theme}.png`);
         expect(problems).toEqual([]);

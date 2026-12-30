@@ -1,13 +1,17 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import OverlayTrigger from 'react-bootstrap/OverlayTrigger';
+import Tooltip from 'react-bootstrap/Tooltip';
 import { taskQuery } from '@/entities/tasks/api';
-import { statusName, STORY_POINTS, type Complexity, type Task, type TaskNote, type TaskPriority } from '@/entities/tasks/model';
+import { HOURS_PER_POINT, statusName, STORY_POINTS, type Complexity, type Task, type TaskNote, type TaskPriority } from '@/entities/tasks/model';
 import type { Ref } from '@/entities/types';
+import { AppModal } from '@/shared/ui/AppModal';
 import { CheckField } from '@/shared/ui/CheckField';
 import { SafeHtml } from '@/shared/ui/SafeHtml';
 import { changeTasks, giveTasks, returnTasks } from '../state/actions';
+import { drafts } from '../state/drafts';
 import { setBacklogPreferences, useBacklogPreferences } from '../state/preferences';
-import { PRIORITIES, ReviewBadges } from './badges';
+import { PRIORITIES, PriorityMark, ReviewBadges } from './badges';
 import type { Edit } from './FieldEditor';
 
 // The editor is large and only some visits need it.
@@ -50,18 +54,28 @@ function Description({ task }: { task: Task }) {
     return (
         <>
             <div>
-                <div className="d-flex align-items-center mb-1">
+                <div className="d-flex align-items-center gap-2 mb-1">
                     <h3 className="panel-label mb-0">Description</h3>
-                    {!editing && <button type="button" className="btn btn-sm btn-link ms-auto p-0" onClick={() => setEditing(true)}>Edit in Markdown</button>}
+                    {!editing && drafts.has(task.id) && <span className="badge text-bg-warning">Unsaved changes</span>}
+                    <button type="button" className="btn btn-sm btn-link ms-auto p-0" onClick={() => setEditing(true)}>Edit in Markdown</button>
                 </div>
-                {editing ? (
-                    <Suspense fallback={<div className="text-center p-3"><span className="spinner-border spinner-border-sm" role="status" aria-label="Loading editor" /></div>}>
-                        <DescriptionEditor taskId={task.id} html={description ?? ''} onClose={() => setEditing(false)} />
-                    </Suspense>
-                ) : description ? <SafeHtml html={description} /> : <p className="text-body-secondary mb-0">No description.</p>}
+                {description ? <SafeHtml html={description} /> : <p className="text-body-secondary mb-0">No description.</p>}
             </div>
             {notes && notes.length > 0 && <Notes notes={notes} />}
+            <DescriptionModal task={task} html={description ?? ''} show={editing} onClose={() => setEditing(false)} />
         </>
+    );
+}
+
+function DescriptionModal({ task, html, show, onClose }: { task: Task; html: string; show: boolean; onClose: () => void }) {
+    const vimKeys = useBacklogPreferences(state => state.vimKeys);
+    // In Vim, Escape leaves insert mode.
+    return (
+        <AppModal id="descriptionModal" size="xl" centered show={show} onHide={onClose} keyboard={!vimKeys} title={<>#{task.number} {task.title}</>}>
+            <Suspense fallback={<div className="modal-body text-center p-5"><span className="spinner-border" role="status" aria-label="Loading editor" /></div>}>
+                <DescriptionEditor taskId={task.id} html={html} onClose={onClose} />
+            </Suspense>
+        </AppModal>
     );
 }
 
@@ -105,7 +119,7 @@ export function TaskPanel({ task, people, shortcuts, onGive, onEdit, onStep, onC
                 <div>
                     <h3 className="panel-label">Complexity{shortcuts && ', press 1 to 6 to set it and go to the next task'}</h3>
                     <div className="panel-choices">
-                        {SIZES.map(size => <Choice key={size} active={task.complexity === size} onClick={() => void changeTasks([task], { field: 'complexity', value: task.complexity === size ? null : size })}>{size.toUpperCase()} <span className="opacity-75">{STORY_POINTS[size]}</span></Choice>)}
+                        {SIZES.map(size => <SizeChoice key={size} task={task} size={size} />)}
                     </div>
                 </div>
                 <div>
@@ -141,5 +155,17 @@ export function TaskPanel({ task, people, shortcuts, onGive, onEdit, onStep, onC
 }
 
 const PriorityChoice = ({ task, priority }: { task: Task; priority: TaskPriority }) => (
-    <Choice active={task.priority === priority} onClick={() => { if (task.priority !== priority) void changeTasks([task], { field: 'priority', value: priority }); }}>{priority}</Choice>
+    <Choice active={task.priority === priority} onClick={() => { if (task.priority !== priority) void changeTasks([task], { field: 'priority', value: priority }); }}><PriorityMark priority={priority} /> {priority}</Choice>
 );
+
+function SizeChoice({ task, size }: { task: Task; size: Complexity }) {
+    const active = task.complexity === size;
+    const points = STORY_POINTS[size];
+    return (
+        <OverlayTrigger placement="top" delay={{ show: 250, hide: 0 }} overlay={<Tooltip id={`size-${size}`}>{points * HOURS_PER_POINT} hours</Tooltip>}>
+            <button type="button" className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}`} aria-pressed={active} onClick={() => void changeTasks([task], { field: 'complexity', value: active ? null : size })}>
+                {size.toUpperCase()} <span className="opacity-75">{points}</span>
+            </button>
+        </OverlayTrigger>
+    );
+}
