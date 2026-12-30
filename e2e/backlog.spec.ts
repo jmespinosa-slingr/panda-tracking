@@ -430,6 +430,9 @@ for (const theme of ['dark', 'light']) {
         await expect(modal).toHaveCSS('opacity', '1');
         await expect(page).toHaveScreenshot(`backlog-editor-${theme}.png`, { mask: [page.locator('.cm-cursorLayer')] });
         await modal.getByRole('button', { name: 'Discard changes' }).click();
+        // While the dialog fades it covers the page, and Playwright would scroll to look for the button.
+        await expect(modal).toHaveCount(0);
+        expect(await page.evaluate(() => scrollY)).toBe(0);
         await page.getByRole('button', { name: 'History' }).click();
         await expect(page).toHaveScreenshot(`backlog-history-${theme}.png`);
         expect(problems).toEqual([]);
