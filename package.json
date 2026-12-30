@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "bench": "node bench/run.ts",
     "test:live": "playwright test --config playwright.live.config.ts"
   },
   "dependencies": {

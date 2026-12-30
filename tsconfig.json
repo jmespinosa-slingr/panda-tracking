@@ -16,7 +16,8 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "e2e", "*.config.ts"]
+  "include": ["src", "e2e", "bench", "*.config.ts"]
 }

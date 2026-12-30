@@ -1,6 +1,7 @@
 import type { Holidays } from '@/entities/holidays/api';
 import { totalTime, type TimeEntry } from '@/entities/timeEntries/model';
 import { formatDayTitle, isWeekend, toDateString } from '@/shared/lib/dates';
+import { isShallowEqual } from '@/shared/lib/equality';
 
 export interface Day {
     date: Date;
@@ -72,6 +73,12 @@ function buildDay(date: Date, entries: TimeEntry[], input: CalendarInput): Day {
         isBusinessDay,
         missingMs: isBusinessDay && dateStr <= input.today ? Math.max(0, input.dailyTargetMs - durationMs) : 0,
     };
+}
+
+/** Whether two versions of a day show the same thing. */
+export function isSameDay(a: Day, b: Day): boolean {
+    // `date` is a new object every time, and `dateStr` already covers it.
+    return isShallowEqual({ ...a, date: null, entries: null }, { ...b, date: null, entries: null }) && isShallowEqual(a.entries, b.entries);
 }
 
 export const daysOf = (weeks: readonly Week[]): Day[] => weeks.flatMap(week => week.days);

@@ -1,8 +1,9 @@
 import { memo } from 'react';
 import { SCOPES, SCOPE_NAMES } from '@/entities/timeEntries/model';
 import { formatDuration } from '@/shared/lib/duration';
+import { isShallowEqual } from '@/shared/lib/equality';
 import { useAppPreferences } from '@/shared/preferences/appPreferences';
-import { canToggleLeave, type Day } from '../model/calendar';
+import { canToggleLeave, isSameDay, type Day } from '../model/calendar';
 import type { VisibleDay } from '../model/filters';
 import { groupEntries, scopeTotals, type EntryGroupingMode } from '../model/stats';
 import type { Suggestion } from '../model/suggestions';
@@ -55,6 +56,13 @@ interface DayCardProps {
     dailyTargetMs: number;
     today: string;
     filtered: boolean;
+}
+
+/** The days are rebuilt after every change, so compare what they contain to redraw only the ones that changed. */
+function isSameCard(before: DayCardProps, after: DayCardProps): boolean {
+    const { visibleDay: a, ...rest } = before;
+    const { visibleDay: b, ...others } = after;
+    return isShallowEqual(rest, others) && isShallowEqual(a.entries, b.entries) && isSameDay(a.day, b.day);
 }
 
 export const DayCard = memo(function DayCard({ visibleDay: { day, entries }, suggestions, grouping, dailyTargetMs, today, filtered }: DayCardProps) {
@@ -115,4 +123,4 @@ export const DayCard = memo(function DayCard({ visibleDay: { day, entries }, sug
             </div>
         </div>
     );
-});
+}, isSameCard);
