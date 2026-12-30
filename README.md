@@ -81,6 +81,20 @@ npm run start
 | `npm run lint` | ESLint, including the import rules below |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | Browser and screenshot tests, using an installed Chrome and a fake API |
+| `npm run test:live` | Browser tests against the Solutions **dev** environment (see below) |
+
+### Live tests
+
+`npm run test:live` signs in to Solutions dev with a test account and creates, edits and deletes real entries there. It blocks requests to any other environment and removes its entries, whose notes start with `[e2e]`. Put the account in `.env.e2e`, which Git ignores:
+
+```
+SOLUTIONS_E2E_EMAIL=...
+SOLUTIONS_E2E_PASSWORD=...
+```
+
+The account needs one project with at least one task. Avoid two runs at once with the same account.
+
+To use the app itself against dev, run `VITE_SOLUTIONS_ENV=dev npm start`.
 
 ### Project structure
 

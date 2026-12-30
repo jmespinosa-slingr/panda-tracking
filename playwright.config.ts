@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 /** Runs the production build against an in-memory API (e2e/fakeApi.ts); it never contacts Solutions. */
 export default defineConfig({
     testDir: './e2e',
+    testIgnore: 'live/**',
     fullyParallel: true,
     workers: 6,
     timeout: 20_000,

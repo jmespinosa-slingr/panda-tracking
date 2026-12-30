@@ -51,4 +51,5 @@ export class SolutionsClient {
     }
 }
 
-export const solutions = new SolutionsClient('solutions', 'prod');
+/** `prod` unless the app is built or started with VITE_SOLUTIONS_ENV, e.g. `dev`. */
+export const solutions = new SolutionsClient('solutions', import.meta.env.VITE_SOLUTIONS_ENV || 'prod');
