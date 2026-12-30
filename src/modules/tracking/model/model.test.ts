@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TimeEntry } from '@/entities/timeEntries/model';
 import { formatDuration, formatHours, HOUR_MS, parseDuration } from '@/shared/lib/duration';
 import { parseLocalDate } from '@/shared/lib/dates';
-import { buildWeeks, daysOf } from './calendar';
+import { buildWeeks, daysOf, isSameDay } from './calendar';
 import { buildCsv } from './csv';
 import { changeTarget, evaluateBatch, newDraft, newTarget } from './drafts';
 import { filterChips, filterEntries, NO_FILTERS, visibleWeeks } from './filters';
@@ -44,6 +44,14 @@ describe('calendar', () => {
         expect(day('2026-06-12')).toMatchObject({ isLeave: true, missingMs: 0 });
         expect(day('2026-06-16')).toMatchObject({ missingMs: 3 * HOUR_MS });
         expect(day('2026-06-18')).toMatchObject({ isBusinessDay: true, missingMs: 0 });
+    });
+    it('tells which days changed after a rebuild', () => {
+        const [kept, edited] = [entry('2026-06-01', 8), entry('2026-06-02', 5)];
+        const before = daysOf(calendar([kept, edited]));
+        const changed = (after: typeof before) => before.filter((day, index) => !isSameDay(day, after[index]!)).map(day => day.dateStr);
+        expect(changed(daysOf(calendar([kept, edited])))).toEqual([]);
+        expect(changed(daysOf(calendar([kept, { ...edited, notes: 'New' }])))).toEqual(['2026-06-02']);
+        expect(changed(daysOf(calendar([kept, edited], { leaveDays: ['2026-06-03'] })))).toEqual(['2026-06-03']);
     });
     it('compares logged and expected time', () => {
         const stats = monthStats(daysOf(calendar([entry('2026-06-01', 8), entry('2026-06-25', 2, { task: { id: 't', label: 'T' } })])), 8 * HOUR_MS, TODAY);
